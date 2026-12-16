@@ -9225,7 +9225,7 @@ function milTruckTick117(dt){
       if(d>28){const sp=d>80?13:9;moveCar(c,Math.sin(c.h)*sp*dt,Math.cos(c.h)*sp*dt);c.v=0;   /* 속도는 직접 이동 (게임 물리와 이중 이동 방지) */
         m.chk+=dt;if(m.chk>1.2){const mv=Math.hypot(c.x-m.lx,c.z-m.lz);m.lx=c.x;m.lz=c.z;m.chk=0;
           if(mv<3){m.stuck++;m.dodge=1.2;m.dodgeDir=Math.random()<.5?1:-1;}else m.stuck=Math.max(0,m.stuck-1);
-          if(m.stuck>=3||m.life>50)milDismount117(c);}}            /* 계속 막히면 그 자리에서 내려서 뛰어옴 */
+          if(m.stuck>=3||m.life>40)milDismount117(c);}}            /* 계속 막히면 그 자리에서 내려서 뛰어옴 */
       else milDismount117(c);
     }else{c.v=0;m.stopT+=dt;if(m.stopT>45&&d>40)removeCar(i);}
   }
@@ -9521,6 +9521,206 @@ function mpCloser119(o,d,t){if(!MPF.ref||!MP.remotes.size)return false;
     if(raySph(o,d,rm.x,rm.y+1.72,rm.z,.2)<t)return true;
     for(const yy of[1.3,.95,.5])if(raySph(o,d,rm.x,rm.y+yy,rm.z,.32)<t)return true;}
   return false;}
+
+/* ===== v120: 야생 동물 — 산·숲·언덕·공원·골프장·맹그로브에 사슴/멧돼지/토끼/곰 =====
+   플레이어 주변 60~170m의 자연 지형에만 생기고, 멀어지면 사라짐.
+   총에 맞으면 쓰러지고 사냥 보상. 곰·멧돼지는 공격받거나 가까이 가면 달려듦. */
+const ANI_SPEC={
+  deer:  {name:'사슴',hp:60, spd:2.2,run:9,  flee:16,aggro:0, dmg:0, reward:120,r:.75,h:1.5},
+  rabbit:{name:'토끼',hp:15, spd:1.2,run:7.5,flee:9, aggro:0, dmg:0, reward:40, r:.3, h:.35},
+  boar:  {name:'멧돼지',hp:110,spd:1.6,run:7.5,flee:0,aggro:6,dmg:14,reward:180,r:.7,h:.9},
+  bear:  {name:'곰',hp:320,spd:1.4,run:8.2,flee:0, aggro:14,dmg:28,reward:600,r:1.1,h:1.6},
+};
+const ANIMALS=[];
+const ANI_HAB=new Set(['mount','forest','hill','park','golf','mangrove','lake']);
+function aniHabitat(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
+  if(typeof mtnCell==='function'&&mtnCell(cx,cz))return 'mtn';
+  let t='';try{t=chunkType(cx,cz);}catch(e){}return ANI_HAB.has(t)?t:'';}
+function aniPick(hab){const r=Math.random();
+  if(hab==='mtn'||hab==='mount'||hab==='forest')return r<.08?'bear':r<.38?'boar':r<.8?'deer':'rabbit';
+  if(hab==='hill'||hab==='golf')return r<.15?'boar':r<.6?'deer':'rabbit';
+  return r<.35?'deer':'rabbit';}
+function aniMesh(kind){
+  const g=new THREE.Group(),M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.85}),legs=[];
+  const box=(w,h,d,x,y,z,c,par)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=true;(par||g).add(m);return m;};
+  const leg=(x,z,h,w,c)=>{const p=new THREE.Group();p.position.set(x,h,z);g.add(p);box(w,h,w,0,-h/2,0,c,p);legs.push(p);};
+  if(kind==='deer'){const c=0x9a6a3c;box(.45,.55,1.15,0,1.05,0,c);box(.22,.6,.25,0,1.5,.55,c).rotation.x=-.5;box(.26,.26,.45,0,1.8,.78,c);box(.12,.1,.12,0,1.75,1.02,0x2a1d12);
+    for(const s of[-1,1]){box(.05,.45,.05,s*.12,2.12,.7,0xd9c7a0).rotation.z=s*.35;box(.05,.25,.05,s*.24,2.28,.78,0xd9c7a0).rotation.x=.5;}
+    box(.14,.1,.1,0,1.25,-.6,0xf2ead8);for(const[x,z]of[[-.15,.42],[.15,.42],[-.15,-.42],[.15,-.42]])leg(x,z,.8,.1,0x7d5530);}
+  else if(kind==='rabbit'){const c=0xb8a58a;box(.22,.22,.36,0,.22,0,c);box(.18,.18,.2,0,.34,.2,c);for(const s of[-1,1])box(.05,.2,.04,s*.05,.52,.18,c);box(.1,.1,.08,0,.26,-.2,0xffffff);
+    for(const[x,z]of[[-.07,.12],[.07,.12],[-.08,-.12],[.08,-.12]])leg(x,z,.12,.06,c);}
+  else if(kind==='boar'){const c=0x3b2c22;box(.55,.6,1.05,0,.72,0,c);box(.42,.42,.4,0,.72,.66,c);box(.22,.18,.18,0,.62,.92,0x5a4436);
+    for(const s of[-1,1])box(.04,.04,.18,s*.12,.58,.98,0xf2efe6).rotation.x=-.6;box(.06,.25,.5,0,1.08,0,0x22180f);
+    for(const[x,z]of[[-.18,.34],[.18,.34],[-.18,-.34],[.18,-.34]])leg(x,z,.42,.12,0x2a1f18);}
+  else{const c=0x3a2a1e;box(.95,.95,1.7,0,1.1,0,c);box(.65,.6,.6,0,1.45,1.0,c);box(.3,.25,.25,0,1.35,1.38,0x5a4334);
+    for(const s of[-1,1])box(.16,.16,.1,s*.25,1.8,.95,c);
+    for(const[x,z]of[[-.3,.55],[.3,.55],[-.3,-.55],[.3,-.55]])leg(x,z,.65,.28,0x2e2118);}
+  g.userData.legs=legs;scene.add(g);return g;}
+function aniSpawn(){
+  const max=isTouch?7:12;if(ANIMALS.filter(a=>!a.dead).length>=max)return;
+  for(let k=0;k<6;k++){
+    const ang=R(0,Math.PI*2),dist=R(60,170),x=P.x+Math.sin(ang)*dist,z=P.z+Math.cos(ang)*dist;
+    if(!chunks.has(ck(Math.floor(x/CH),Math.floor(z/CH))))continue;
+    const hab=aniHabitat(x,z);if(!hab)continue;
+    if(seaAt(x,z,2)||wallAt(x,z,2))continue;
+    let blocked=false;const ch=chunks.get(ck(Math.floor(x/CH),Math.floor(z/CH)));for(const b of ch.col)if(x>b.x0-1.5&&x<b.x1+1.5&&z>b.z0-1.5&&z<b.z1+1.5){blocked=true;break;}if(blocked)continue;
+    const kind=aniPick(hab),S=ANI_SPEC[kind];
+    const n=kind==='deer'?(Math.random()<.5?2:1):kind==='rabbit'?(Math.random()<.4?2:1):1;
+    for(let i=0;i<n;i++){const ax=x+R(-4,4),az=z+R(-4,4);
+      const a={kind,S,g:aniMesh(kind),x:ax,z:az,y:groundY(ax,az),h:R(0,6.28),hp:S.hp,state:'idle',t:R(1,4),ph:R(0,6),dead:false,deadT:0,atkCd:0,angry:false,tx:ax,tz:az};
+      a.g.position.set(a.x,a.y,a.z);ANIMALS.push(a);}
+    return;}
+}
+function aniKill(a,byPlayer){if(a.dead)return;a.dead=true;a.deadT=0;a.state='dead';
+  if(byPlayer){P.money+=a.S.reward;notify('🎯 '+a.S.name+' 사냥 성공! +$'+a.S.reward,2);}}
+function aniHurt(a,dmg,byPlayer,fx,fz){if(a.dead)return;a.hp-=dmg;try{bloodFx(a.x,a.y+a.S.h*.7,a.z,fx||0,fz||0,8);}catch(e){}
+  if(a.hp<=0){aniKill(a,byPlayer);return;}
+  if(a.S.aggro){a.angry=true;a.state='charge';}else{a.state='flee';a.t=6;}}
+let aniT=0;
+function aniTick(dt){
+  if(state!=='play')return;
+  aniT-=dt;if(aniT<=0){aniT=2.5;aniSpawn();}
+  const shotNear=time-(P.lastShot||-9)<.6;
+  for(let i=ANIMALS.length-1;i>=0;i--){const a=ANIMALS[i],S=a.S,g=a.g;
+    const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz);
+    if(d>230||(a.dead&&a.deadT>40)){scene.remove(g);ANIMALS.splice(i,1);continue;}
+    if(a.dead){a.deadT+=dt;g.rotation.z+=( Math.PI/2-g.rotation.z)*Math.min(1,dt*6);g.position.y=a.y+S.r*.3;continue;}
+    if(a.atkCd>0)a.atkCd-=dt;
+    const onFoot=!P.car&&!P.ac;
+    /* 상태 전환 */
+    if(S.flee&&(d<S.flee||(shotNear&&d<70))&&a.state!=='flee'){a.state='flee';a.t=R(4,7);}
+    if(S.aggro&&onFoot&&(d<S.aggro||(a.angry&&d<60))&&a.state!=='charge'){a.state='charge';}
+    if(a.state==='charge'&&(d>70||!onFoot)){a.state='idle';a.angry=false;a.t=2;}
+    let spd=0,want=a.h;
+    if(a.state==='idle'){a.t-=dt;if(a.t<=0){a.state='walk';a.t=R(3,7);const r=R(5,14),an=R(0,6.28);a.tx=a.x+Math.sin(an)*r;a.tz=a.z+Math.cos(an)*r;}}
+    else if(a.state==='walk'){a.t-=dt;want=Math.atan2(a.tx-a.x,a.tz-a.z);spd=S.spd;if(a.t<=0||Math.hypot(a.tx-a.x,a.tz-a.z)<1){a.state='idle';a.t=R(2,6);}}
+    else if(a.state==='flee'){a.t-=dt;want=Math.atan2(-dx,-dz);spd=S.run;if(a.t<=0&&d>S.flee*1.6){a.state='idle';a.t=R(2,5);}}
+    else if(a.state==='charge'){want=Math.atan2(dx,dz);spd=d>2?S.run:0;
+      if(d<S.r+1.1&&a.atkCd<=0&&P.hp>0){a.atkCd=1.3;hurt(S.dmg);shake=Math.max(shake,.3);notify('⚠️ '+S.name+'에게 공격당했어요!',1.2);
+        const k=collideCircle(P.x+Math.sin(a.h)*1.2,P.z+Math.cos(a.h)*1.2,.35,P.y);P.x=k[0];P.z=k[1];}}
+    a.h=lerpAng(a.h,want,Math.min(1,dt*(a.state==='flee'||a.state==='charge'?7:3)));
+    if(spd>0){const nx=a.x+Math.sin(a.h)*spd*dt,nz=a.z+Math.cos(a.h)*spd*dt;
+      if(!seaAt(nx,nz,1)){const q=collideCircle(nx,nz,S.r*.6,a.y);if(Math.hypot(q[0]-nx,q[1]-nz)>.01&&a.state==='walk')a.t=0;a.x=q[0];a.z=q[1];}
+      else if(a.state==='walk')a.t=0;}
+    a.y+=(groundY(a.x,a.z)-a.y)*Math.min(1,dt*10);
+    a.ph+=dt*spd*(a.kind==='rabbit'?5:2.2);
+    g.position.set(a.x,a.y+(a.kind==='rabbit'&&spd>0?Math.abs(Math.sin(a.ph))*.18:0),a.z);g.rotation.y=a.h;
+    const L=g.userData.legs;if(L)for(let j=0;j<L.length;j++)L[j].rotation.x=spd>0?Math.sin(a.ph+(j%2?Math.PI:0)+(j>1?Math.PI/2:0))*.6:0;
+    /* 차에 치이면 */
+    if(P.car&&Math.abs(P.car.v)>6&&d<S.r+1.6)aniHurt(a,Math.abs(P.car.v)*6,true,Math.sin(P.car.h),Math.cos(P.car.h));
+  }
+}
+/* 총에 맞음 — 플레이어 사격 판정에 동물 추가 */
+{const _rw=rayWorld;rayWorld=function(o,d,maxT,skip){
+  const r=_rw(o,d,maxT,skip);
+  if(!_fireNow116||!ANIMALS.length)return r;
+  let best=null,bt=r.t;
+  for(const a of ANIMALS){if(a.dead)continue;if(Math.abs(a.x-o.x)>bt+3||Math.abs(a.z-o.z)>bt+3)continue;
+    const s=Math.sin(a.h),c=Math.cos(a.h),L=a.S.r,cy=a.y+a.S.h*.65;
+    for(const f of[-L*.6,0,L*.6]){const t=raySph(o,d,a.x+s*f,cy,a.z+c*f,a.S.r*.75);if(t<bt){bt=t;best=a;}}}
+  if(!best)return r;
+  const w=GUN[P.cur];aniHurt(best,(w&&w.dmg)||20,true,d.x,d.z);
+  $('cross').classList.add('hit');hitMarkT=.12;
+  return{t:bt,type:'animal',obj:best};
+};}
+/* 폭발에도 피해 */
+{const _ex=explodeAt;explodeAt=function(x,y,z,R_,byPlayer){const res=_ex.apply(this,arguments);
+  for(const a of ANIMALS){if(a.dead)continue;const dd=Math.hypot(a.x-x,a.z-z);if(dd<(R_||6)*1.5)aniHurt(a,200*(1-dd/((R_||6)*1.5))+20,!!byPlayer,a.x-x,a.z-z);}
+  return res;};}
+{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{aniTick(dt);}catch(e){try{frameErr(e);}catch(_){}}};}
+
+/* ===== v121: 플레이어끼리 피해 확장 + 무기별 대미지 밸런스 =====
+   총(무기별 표) · 주먹 · 차로 치기 · 전투기/헬기/탱크 무기 · 폭발 → 모두 친구에게 피해 */
+/* 무기별 PvP 대미지 [몸통, 머리]. 체력 100 기준 몇 발에 쓰러지는지 맞춤 */
+const PVP_DMG={
+  pistol: [22,50],   // 몸통 5발 · 머리 2발
+  smg:    [12,26],   // 몸통 9발(빠른 연사) · 머리 4발
+  shotgun:[9,18],    // 한 발에 8알: 가까이서 몸통 약 72
+  rifle:  [17,40],   // 몸통 6발 · 머리 3발
+  sniper: [85,200],  // 몸통은 1발로 못 죽임 · 머리 1발
+  minigun:[7,15],    // 연사가 매우 빨라 1발 대미지는 낮게
+};
+Object.assign(WNAME119,{fist:'주먹',car:'차량',air:'탈것 무기'});
+function mpPvpDmg(head,inCar){
+  const t=PVP_DMG[P.cur],w=GUN[P.cur];
+  let d=t?(head?t[1]:t[0]):((w&&w.dmg)||0)*.6*(head?2.2:1);
+  if(inCar)d*=.4;            // 차 안에 있으면 유리·차체가 막아줌
+  return d;}
+
+/* 주먹 — 펀치가 맞는 순간 앞쪽 2m 안의 친구 */
+const PUNCH_PVP={jab:8,cross:10,hook:12,upper:16};
+{const _um=updateMelee;updateMelee=function(dt){
+  const pre=!!(P.melee&&!P.melee.hit),k=P.melee&&P.melee.k;
+  const res=_um.apply(this,arguments);
+  if(pre&&P.melee&&P.melee.hit&&MPF.ref){const hx=Math.sin(P.h),hz=Math.cos(P.h);let any=false;
+    for(const[id,rm]of MP.remotes){const s=MPF.peers.get(id)||{};if(s.dead||s.r||s.ac||rm.inCar)continue;
+      const dx=rm.x-P.x,dz=rm.z-P.z,d=Math.hypot(dx,dz);if(d>2.1||Math.abs(rm.y-P.y)>1.4)continue;
+      if((dx*hx+dz*hz)/(d||1)<.3)continue;
+      mpAddHit(id,PUNCH_PVP[k]||9,false,'fist');any=true;}
+    if(any){mpFlushHits();$('cross').classList.add('hit');hitMarkT=.12;}}
+  return res;};}
+
+/* 차로 치기 — 내 차 속도에 비례, 같은 친구는 1.2초에 한 번 */
+const RAM_CD=new Map();
+function mpRamTick(){
+  const c=P.car;if(!c||!MPF.ref||!MP.remotes.size)return;const v=Math.abs(c.v||0);if(v<5)return;
+  const s=Math.sin(c.h),co=Math.cos(c.h),L=c.spec.len/2+.45,W=c.spec.wid/2+.45;let any=false;
+  for(const[id,rm]of MP.remotes){const st=MPF.peers.get(id)||{};if(st.dead||st.r||st.ac||rm.inCar)continue;
+    const rx=rm.x-c.x,rz=rm.z-c.z;const lx=rx*co-rz*s,lz=rx*s+rz*co;if(Math.abs(lx)>W||Math.abs(lz)>L||Math.abs(rm.y-(c.y||0))>2)continue;
+    if((RAM_CD.get(id)||0)>time)continue;RAM_CD.set(id,time+1.2);
+    mpAddHit(id,Math.min(95,v*2.6),false,'car');any=true;}
+  if(any){mpFlushHits();shake=Math.max(shake,.25);}
+}
+
+/* 전투기·헬기·탱크 무기 — 친구를 조준 대상(락온 포함)에 추가 */
+{const _tl=airTL;airTL=function(){const L=_tl.apply(this,arguments);
+  if(!MPF.ref||!MP.remotes.size||!P.ac)return L;
+  for(const[id,rm]of MP.remotes){const s=MPF.peers.get(id)||{};if(s.dead||s.r||s.ac)continue;
+    const o={x:rm.x,y:rm.y+1,z:rm.z,dead:false,mpId:id,
+      hit(n){mpAddHit(id,Math.min(80,(n||20)*.55),false,'air');mpFlushHits();}};
+    if(!L.some(T=>T.o&&T.o.mpId===id))L.push({o,type:'x',x:o.x,y:o.y,z:o.z,r:rm.inCar?2.7:1.3});}
+  return L;};}
+
+{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{mpRamTick();}catch(e){try{frameErr(e);}catch(_){}}};}
+
+/* ===== v122: 군사기지 탈취 방어 강화 =====
+   1) 군용 장비 25m 안에 살아 있는 병사가 있으면 탈 수 없음 (먼저 제압)
+   2) 타면 바로 못 움직이고 시동 시간 (전투기 6초 · 공격헬기 5초 · 헬기/탱크 4초) — 그동안 병사들이 집중 사격
+   3) 탈취 후 기지 1.1km 안에서는 4초마다 추격 미사일 (플레어로 회피)
+   4) 병사 체력 120→150, 총 대미지 9→12, 감시탑 병사 180 */
+const MIL_START={jet:6,mheli:5,heli:4,tank:4};
+function milGuardsNear(x,z,r){let n=0;for(const c of cops)if(c.mil&&!c.dead&&Math.hypot(c.x-x,c.z-z)<r&&c.towerY===undefined)n++;return n;}
+{const _ab=airBoard;airBoard=function(a){
+  if(a&&a.mil&&!a.stolen&&!(typeof DEV!=='undefined'&&DEV.god)){
+    const n=milGuardsNear(a.x,a.z,25);
+    if(n>0){notify('🪖 주변 병사 '+n+'명을 먼저 제압해야 탈 수 있어요!',2.2);try{MIL.alarm('spotted');}catch(e){}return;}
+    return _ab.apply(this,arguments);}   /* 탑승 애니메이션이 끝나 실제로 타는 순간에 시동 시간이 시작됨 */
+  return _ab.apply(this,arguments);};}
+{const _ps=airPlayerStep;airPlayerStep=function(dt){
+  const a=P.ac;
+  if(a&&a.mil&&a.stolen&&!a._startDone){a._startDone=true;a.startT=MIL_START[a.kind]||4;a.startN=-1;}
+  if(a&&a.startT>0&&!a.dead){a.startT-=dt;a.thr=0;if(a.v)a.v*=.9;
+    const s=Math.ceil(a.startT);if(s!==a.startN){a.startN=s;notify(s>0?'🔑 시동 거는 중... '+s+'초 (병사들이 몰려와요!)':'✅ 시동 완료! 탈출하세요',1.1);}
+    if(a.startT<=0){a.startT=0;}
+    try{airPose(a);}catch(e){}
+    return;}
+  return _ps.apply(this,arguments);};}
+/* 추격 미사일 */
+let MIL_PURSUIT_T=0;
+function milPursuitTick(dt){
+  const a=P.ac;if(state!=='play'||!a||!a.mil||!a.stolen||a.dead||MIL.pacified)return;
+  const BX=MB.X0+450,BZ=MB.Z0+300,d=Math.hypot(a.x-BX,a.z-BZ);
+  if(d>1100||(a.startT||0)>0)return;
+  const alt=a.y-groundY(a.x,a.z);if(a.kind!=='tank'&&alt<8)return;
+  MIL_PURSUIT_T-=dt;if(MIL_PURSUIT_T>0)return;MIL_PURSUIT_T=a.kind==='tank'?6:4;
+  /* 기지에서 가장 가까운 발사 지점 */
+  const pts=[[BX,BZ],[MB.X0+130,MB.Z0+560],[MB.X0+800,MB.Z0+80],[MB.X0+160,MB.Z0+90]];let best=pts[0],bd=1e9;
+  for(const p of pts){const dd=Math.hypot(p[0]-a.x,p[1]-a.z);if(dd<bd&&dd>120){bd=dd;best=p;}}
+  try{airEnemyMissile(best[0],groundY(best[0],best[1])+3,best[1],a,a.kind==='tank'?{max:120,turn:1.2}:{});notify('🚀 추격 미사일 발사! 플레어(G)로 피하세요',1.6);}catch(e){}
+}
+/* 병사 강화 */
+{const _ms=makeSoldier;makeSoldier=function(x,z,role){const c=_ms.apply(this,arguments);c.hp=role==='tower'?180:150;c.dmg=12;return c;};}
+{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{milPursuitTick(dt);}catch(e){try{frameErr(e);}catch(_){}}};}
 
 requestAnimationFrame(frame);
 })();
