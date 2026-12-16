@@ -594,7 +594,8 @@ function genChunk(cx,cz){
       if(ws.N)wallSeg(x0+ta,z0,x0+tb,z0);
       if(ws.S)wallSeg(x0+ta,z0+CH,x0+tb,z0+CH);}}}
   const r=(a,b)=>a+rnd()*(b-a),pk=a=>a[Math.floor(rnd()*a.length)];
-  const addB=(a,b,c,d,h,fc,opt)=>{opt=opt||{};if(hwyBlock(a,b,c,d))return;aoRing(a,b,c,d,.2);const y0=opt.y0||.15,shop=!opt.noShop&&!opt.roof&&h>=8.5,fy=shop?4.4:y0;
+  const addB=(a,b,c,d,h,fc,opt)=>{opt=opt||{};if(hwyBlock(a,b,c,d))return;
+    if(!opt.noVar&&h>=16&&c-a>=11&&d-b>=11){const vh=hash(Math.round((a+c)/8),Math.round((b+d)/8),77);if(vh<(h>=30?.42:.2)){addVar(a,b,c,d,h,fc,opt,hash(Math.round((a+c)/8),Math.round((b+d)/8),78));return;}}aoRing(a,b,c,d,.2);const y0=opt.y0||.15,shop=!opt.noShop&&!opt.roof&&h>=8.5,fy=shop?4.4:y0;
     F.sides(a,fy,b,c,h,d,fc,12.8,13.6);const rc=opt.roof||pk(['#8f8b85','#7c7e82','#a29d94','#6f7176']);
     if(shop){Sh.sides(a,0,b,c,4.4,d,'#ffffff',12.8,4.4);const lc='#e9e3d8';Pl.box(a-.3,4.4,b-.3,c+.3,4.78,b,lc);Pl.box(a-.3,4.4,d,c+.3,4.78,d+.3,lc);Pl.box(a-.3,4.4,b,a,4.78,d,lc);Pl.box(c,4.4,b,c+.3,4.78,d,lc);}
     if(opt.fins){const fcl=pk(['#eceae4','#59636e','#c9b48a']);for(let x=a+3.2;x<c-1;x+=3.2){Pl.box(x-.13,fy,b-.5,x+.13,h,b,fcl);Pl.box(x-.13,fy,d,x+.13,h,d+.5,fcl);}for(let z=b+3.2;z<d-1;z+=3.2){Pl.box(a-.5,fy,z-.13,a,h,z+.13,fcl);Pl.box(c,fy,z-.13,c+.5,h,z+.13,fcl);}}
@@ -608,6 +609,30 @@ function genChunk(cx,cz){
     if(h>9&&h<40&&rnd()<.4&&!opt.roof){const tx=r(a+3,c-3),tz=r(b+3,d-3);Pl.prism(tx,tz,h,h+2.3,1.1,1.1,12,'#8a6a4a');Pl.prism(tx,tz,h+2.3,h+3,1.16,.12,12,'#6a5038');}
     if(h>60){const tx=(a+c)/2,tz=(b+d)/2;Pl.box(tx-.15,h,tz-.15,tx+.15,h+9,tz+.15,'#b8bcc2');Pl.box(tx-.6,h,tz-.6,tx+.6,h+1.2,tz+.6,'#8d9198');}
     if(!opt.noCol)ch.col.push({x0:a,z0:b,x1:c,z1:d,h:h+ph});ch.builds.push({x0:a,z0:b,x1:c,z1:d});};
+  const addVar=(a,b,c,d,h,fc,opt,u)=>{aoRing(a,b,c,d,.2);ch.vars=(ch.vars||0)+1;
+    const mx=(a+c)/2,mz=(b+d)/2,rx=(c-a)/2,rz=(d-b)/2,y0=opt.y0||.15;
+    const kind=u<.34?'oval':u<.58?'cyl':u<.8?'hex':'diamond';
+    const n=kind==='hex'?6:kind==='diamond'?4:28,rot=kind==='hex'?Math.PI/6:0;
+    let RX=rx,RZ=rz;if(kind==='cyl'){RX=RZ=Math.min(rx,rz);}
+    const pts=[];for(let i=0;i<n;i++){const t=i/n*Math.PI*2+rot;pts.push([mx+Math.sin(t)*RX,mz+Math.cos(t)*RZ]);}
+    let acc=0;for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n],L=Math.hypot(q[0]-p[0],q[1]-p[1]),u0=acc/12.8,u1=(acc+L)/12.8;acc+=L;
+      F.quad([p[0],y0,p[1]],[q[0],y0,q[1]],[q[0],h,q[1]],[p[0],h,p[1]],fc,[[u0,y0/13.6],[u1,y0/13.6],[u1,h/13.6],[u0,h/13.6]]);}
+    const rc=opt.roof||pk(['#8f8b85','#7c7e82','#a29d94','#6f7176']),pc='#9b968d',ph=.9;
+    for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n];Pl.quad([mx,h,mz],[p[0],h,p[1]],[q[0],h,q[1]],[q[0],h,q[1]],rc);
+      Pl.quad([p[0],h,p[1]],[q[0],h,q[1]],[q[0],h+ph,q[1]],[p[0],h+ph,p[1]],pc);}
+    /* 층 띠: 몇 층마다 둥글게 두른 밝은 띠 */
+    const band=pk(['#eceae4','#cfd6dc','#c9b48a','#59636e']);for(let y=y0+6.8;y<h-2;y+=r(10,14)){for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n],k=1.03;
+      Pl.quad([mx+(p[0]-mx)*k,y,mz+(p[1]-mz)*k],[mx+(q[0]-mx)*k,y,mz+(q[1]-mz)*k],[mx+(q[0]-mx)*k,y+.45,mz+(q[1]-mz)*k],[mx+(p[0]-mx)*k,y+.45,mz+(p[1]-mz)*k],band);}}
+    /* 꼭대기 장식 */
+    const m=Math.min(RX,RZ),top=h+ph;
+    if(kind==='cyl'){Pl.prism(mx,mz,top,top+2.4,m*.62,m*.62,20,'#b9c2cc');Pl.prism(mx,mz,top+2.4,top+Math.min(26,h*.22),m*.3,.06,16,'#d7dbe0');}
+    else if(kind==='diamond'){Pl.prism(mx,mz,top,top+Math.min(18,m*1.4),m*.98,.12,4,'#8ea7b8');}
+    else if(kind==='hex'){Pl.prism(mx,mz,top,top+1.2,m*.55,m*.55,6,'#c9c6c0');const hp=Pl;hp.prism(mx,mz,top+1.2,top+1.3,m*.5,m*.5,24,'#3d4b45');}
+    else{Pl.prism(mx,mz,top,top+3.2,m*.55,m*.42,24,'#cfe3ee');}
+    /* 충돌: 모양 안쪽에 맞춘 십자형 상자 두 개 */
+    if(!opt.noCol){const f1=kind==='diamond'?.68:.9,f2=kind==='diamond'?.3:.55;
+      ch.col.push({x0:mx-RX*f1,z0:mz-RZ*f2,x1:mx+RX*f1,z1:mz+RZ*f2,h:h+ph});ch.col.push({x0:mx-RX*f2,z0:mz-RZ*f1,x1:mx+RX*f2,z1:mz+RZ*f1,h:h+ph});}
+    ch.builds.push({x0:a,z0:b,x1:c,z1:d});};
   const shopSign=(t,face,bx0,bz0,bz1,h)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(9,1.75),new THREE.MeshStandardMaterial({map:getSign(t),emissive:lin('#ffffff'),emissiveMap:getSign(t),emissiveIntensity:.55,roughness:.6}));
     m.position.set(bx0-.06,h,(bz0+bz1)/2);m.rotation.y=-Math.PI/2;m.userData.own=true;m.geometry.userData=1;ch.group.add(m);};
   const addMarker=(t,x,z,rad,label)=>{const g=new THREE.Group();const ring=new THREE.Mesh(markerRing,matMarker);ring.scale.setScalar(rad);ring.position.y=.25;g.add(ring);
@@ -1118,10 +1143,11 @@ function npcUpdate(c,dt){
     dist-=c.spec.len/2;const tp=ns?chunkType(Math.floor(c.x/CH),nk):chunkType(nk,Math.floor(c.z/CH));
     if(dist>.5&&dist<16&&tp!=='mount'&&tp!=='beach'&&tp!=='ocean'&&!(ph%2===1&&dist<5))target=Math.min(target,Math.max(0,(dist-3.5)*1.3));}}if(c.turnTo>=0&&c.turnTo!==c.dir)target=7;if(c.stun>0){c.stun-=dt;target=0;}
   const fx=Math.sin(c.h),fz=Math.cos(c.h);let blocked=false;
-  if(c.ghost>0)c.ghost-=dt;else{const chk=(ox,oz,len)=>{const rx=ox-c.x,rz=oz-c.z,ah=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);return ah>0&&ah<len&&lt<2.1;};
-    for(const o of cars){if(o===c)continue;if(Math.abs(o.x-c.x)>20||Math.abs(o.z-c.z)>20)continue;if(chk(o.x,o.z,c.spec.len/2+o.spec.len/2+2.6)){blocked=true;break;}}
-    if(!blocked&&!P.car&&chk(P.x,P.z,6)){blocked=true;}
-    if(blocked){c.block+=dt;if(c.block>3){c.ghost=1.5;c.block=0;}}else c.block=0;}
+  {if(c.ghost>0)c.ghost-=dt;const chk=(ox,oz,len)=>{const rx=ox-c.x,rz=oz-c.z,ah=rx*fx+rz*fz,lt=Math.abs(rx*fz-rz*fx);return ah>0&&ah<len&&lt<2.1;};let bo=null;
+    for(const o of cars){if(o===c||(c.ghost>0&&(!c.ghostO||o===c.ghostO)))continue;if(Math.abs(o.x-c.x)>20||Math.abs(o.z-c.z)>20)continue;if(chk(o.x,o.z,c.spec.len/2+o.spec.len/2+2.6)){blocked=true;bo=o;break;}}
+    if(!blocked&&!P.car&&c.ghost<=0&&chk(P.x,P.z,6)){blocked=true;}
+    if(blocked){c.block+=dt;c.blockBy=bo;if(c.block>3){const stuck=!bo||bo.dead||bo.parked||bo.driver!=='npc'||bo.chase||((bo.block||0)>2&&bo.blockBy===c)||(bo.stopT||0)>20;
+      if(stuck){c.ghost=2;c.ghostO=bo;c.block=0;}}}else{c.block=0;c.blockBy=null;}}
   if(blocked)target=0;c.brake=c.v>target+.5;
   c.v+=clamp(target-c.v,-16*dt,5*dt);c.x+=fx*c.v*dt;c.z+=fz*c.v*dt;
 }
@@ -9442,7 +9468,7 @@ function mpRenderList(){
   const fr=$('mpFr'),L=[...MP.remotes.entries()];
   if(fr){fr.innerHTML='';if(!L.length)fr.innerHTML='<div class="hint" style="margin-top:8px">아직 아무도 없어요. 방 코드나 초대 링크를 친구에게 보내세요.</div>';
     for(const[id,r]of L){const s=MPF.peers.get(id)||{},row=document.createElement('div');row.className='fr';const sp=document.createElement('span');
-      sp.textContent=`${r.nm} · ❤${s.hp??'?'}${s.dead?' (쓰러짐)':''} · ${(Math.hypot(r.x-P.x,r.z-P.z)/1000).toFixed(1)}km${r.car?' · 운전 중':''}${s.ac?' · 비행 중':''}`;
+      sp.textContent=`${r.nm} · 📍${regionName(r.x,r.z)} · ❤${s.hp??'?'}${s.dead?' (쓰러짐)':''} · ${(Math.hypot(r.x-P.x,r.z-P.z)/1000).toFixed(1)}km${r.car?' · 운전 중':''}${s.ac?' · 비행 중':''}`;
       const bt=document.createElement('button');bt.textContent='네비';bt.onclick=()=>{addPin(r.x,r.z);notify(r.nm+'에게 네비를 찍었어요.',1.8);};row.appendChild(sp);row.appendChild(bt);fr.appendChild(row);}}
   const kd=$('mpKD');if(kd)kd.textContent='처치 '+MPF.kills+' · 사망 '+MPF.deaths;
 }
@@ -9721,6 +9747,78 @@ function milPursuitTick(dt){
 /* 병사 강화 */
 {const _ms=makeSoldier;makeSoldier=function(x,z,role){const c=_ms.apply(this,arguments);c.hp=role==='tower'?180:150;c.dmg=12;return c;};}
 {const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{milPursuitTick(dt);}catch(e){try{frameErr(e);}catch(_){}}};}
+
+/* ===== v123: 지역 이름 표시 · 구급차 사라짐 수정 · 개발자 비밀번호(Netlify) · 겹친 차 정리 ===== */
+
+/* ---- 1) 지도에 반투명 지역 이름 ---- */
+let REGION_LBL=null;
+function regionLabels(){
+  if(REGION_LBL)return REGION_LBL;const L=[];
+  try{for(const[n,p]of DISTRICTS()){if(p&&isFinite(p.x)&&isFinite(p.z))L.push([n.replace(' (빈민가)','').replace(' (산)',''),p.x,p.z]);}}catch(e){}
+  try{const m=MIL_LOC();L.push(['군사기지',MB.X0+450,MB.Z0+300]);}catch(e){}
+  try{L.push(['언덕 마을',(HZ.cx+HZ.w/2)*CH,(HZ.cz+HZ.h/2)*CH]);}catch(e){}
+  return REGION_LBL=L;}
+{const _bf=bmFriends;bmFriends=function(g,toS,pin){
+  try{const a=toS(0,0),b=toS(100,0),ppm=(b[0]-a[0])/100,dpr=Math.min(2,devicePixelRatio||1);
+    const fs=Math.round(clamp(ppm*120,10*dpr,24*dpr));
+    g.save();g.font=`900 ${fs}px "Noto Sans KR",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+    const seen=[];
+    for(const[n,x,z]of regionLabels()){const[sx,sy]=toS(x,z);if(sx<-200||sy<-50||sx>g.canvas.width+200||sy>g.canvas.height+50)continue;
+      if(seen.some(q=>Math.abs(q[0]-sx)<fs*4&&Math.abs(q[1]-sy)<fs*1.4))continue;seen.push([sx,sy]);
+      g.globalAlpha=.55;g.lineWidth=fs*.28;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(n,sx,sy);
+      g.globalAlpha=.5;g.fillStyle='#2b3140';g.fillText(n,sx,sy);}
+    /* 친구 이름 + 지역 */
+    g.globalAlpha=1;g.font=`800 ${Math.round(12*dpr)}px "Noto Sans KR",sans-serif`;
+    for(const r of MP.remotes.values()){const[sx,sy]=toS(r.x,r.z);const t=r.nm+' · '+regionName(r.x,r.z);
+      g.lineWidth=4*dpr;g.strokeStyle='#fff';g.strokeText(t,sx,sy-16*dpr);g.fillStyle='#1a73e8';g.fillText(t,sx,sy-16*dpr);}
+    g.restore();}catch(e){}
+  return _bf(g,toS,pin);};}
+/* 미니맵 위에 지금 있는 지역 이름 */
+const regionHud=document.createElement('div');regionHud.id='regionHud';
+regionHud.style.cssText='position:absolute;left:0;right:0;top:-22px;text-align:center;font:800 13px "Noto Sans KR",system-ui,sans-serif;color:#fff;opacity:.72;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;white-space:nowrap';
+try{$('mmWrap').appendChild(regionHud);}catch(e){}
+let regionT=0;
+function regionTick(dt){regionT-=dt;if(regionT>0)return;regionT=.6;try{const n=regionName(P.x,P.z);if(regionHud.textContent!==n)regionHud.textContent=n;}catch(e){}}
+
+/* ---- 2) 구급차 등 '내가 탄 차'가 지워져서 안 보이던 문제 ---- */
+{const _rc=removeCar;removeCar=function(i){const c=cars[i];if(c&&c===P.car){c.amb=false;c.leave=false;c.milTruck=null;return;}return _rc(i);};}
+{const _ec=enterCar;enterCar=function(c){const r=_ec.apply(this,arguments);
+  try{if(P.car&&P.car.amb){const a=P.car;a.amb=false;if(a.inc){const inc=a.inc;a.inc=null;if(inc.car===a)inc.car=null;}}}catch(e){}
+  return r;};}
+
+/* ---- 3) 개발자 기능: Netlify 등 Claude 밖에서는 비밀번호로 잠금 해제 (이 기기에만 기억) ---- */
+const DEV_PW_H='aa4810c6f98d87e44fc4b258148e746326fe3de098fb2b8a6f1c89dba62b153a';
+async function devPwHash(s){const b=new TextEncoder().encode('neonbay:'+s);const h=await crypto.subtle.digest('SHA-256',b);return[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function devPwOk(s){try{return(await devPwHash(String(s||'').trim()))===DEV_PW_H;}catch(e){return false;}}
+async function devPwValid(){try{return await devPwOk(localStorage.getItem('nb-devpw'));}catch(e){return false;}}
+(async()=>{if(await devPwValid()){DEV.owner=true;DEV.pw=true;}})();
+{const _dc=devCheck;devCheck=async function(){if(await devPwValid())return true;return _dc();};}
+{const _sh=settingsHTML;settingsHTML=function(){let h=_sh();
+  if(!DEV.owner)h+=`<div class="pcard" style="opacity:.75"><b>🔒 개발자</b><br><input id="devPwIn" type="password" autocomplete="off" placeholder="개발자 비밀번호" style="width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px;border-radius:9px;border:0;background:#0b0e14;color:#fff;margin:6px 0"><button class="pbtn" data-p="devpw">잠금 해제</button></div>`;
+  else if(DEV.pw)h+=`<div class="pcard"><b>🔓 개발자 잠금 해제됨 (이 기기)</b><br><button class="pbtn" data-p="devlock">다시 잠그기</button></div>`;
+  return h;};}
+phoneEl.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!b.dataset)return;
+  if(b.dataset.p==='devpw'){const inp=document.getElementById('devPwIn');const v=inp?inp.value:'';
+    if(await devPwOk(v)){try{localStorage.setItem('nb-devpw',v.trim());}catch(_){}DEV.owner=true;DEV.pw=true;notify('🔓 개발자 기능이 켜졌어요. / 키 또는 휴대폰 개발자 앱으로 쓰세요.',3);try{renderPhone();}catch(_){}}
+    else{notify('비밀번호가 틀렸어요.',1.6);if(inp)inp.value='';}}
+  else if(b.dataset.p==='devlock'){try{localStorage.removeItem('nb-devpw');}catch(_){}DEV.owner=false;DEV.pw=false;DEV.god=DEV.fly=DEV.inf=DEV.nopol=false;notify('개발자 기능을 잠갔어요.',1.6);try{renderPhone();}catch(_){}}});
+for(const ev of['keydown','keyup'])phoneEl.addEventListener(ev,e=>{if(e.target&&e.target.id==='devPwIn'){e.stopPropagation();if(e.key==='Enter'){const b=phoneEl.querySelector('[data-p="devpw"]');if(b)b.click();}}});
+
+/* ---- 4) 겹쳐서 오래 멈춘 NPC 차 정리 ---- */
+function carsOverlap(a,b){const dx=b.x-a.x,dz=b.z-a.z;if(Math.abs(dx)>6||Math.abs(dz)>6)return false;
+  const sa=Math.sin(a.h),ca=Math.cos(a.h);const lx=dx*ca-dz*sa,lz=dx*sa+dz*ca;return Math.abs(lx)<a.spec.wid*.8&&Math.abs(lz)<a.spec.len*.8;}
+let jamT=0;
+function jamTick(dt){
+  for(const c of cars){if(c.driver!=='npc'||c.chase||c.amb||c.milTruck)continue;if(Math.abs(c.v||0)<.3)c.stopT=(c.stopT||0)+dt;else c.stopT=0;}
+  jamT-=dt;if(jamT>0)return;jamT=1;
+  camera.getWorldDirection(camDir);
+  for(let i=cars.length-1;i>=0;i--){const c=cars[i];if(c===P.car||c.driver!=='npc'||c.chase||c.amb||c.milTruck||c.mission||c.personal||(c.stopT||0)<6)continue;
+    let ov=null;for(const o of cars){if(o!==c&&!o.dead&&carsOverlap(c,o)){ov=o;break;}}if(!ov)continue;
+    const d=Math.hypot(c.x-P.x,c.z-P.z),inView=((c.x-camera.position.x)*camDir.x+(c.z-camera.position.z)*camDir.z)>0;
+    if(d>60||(!inView&&d>15)){removeCar(i);continue;}       /* 안 보이는 곳이면 하나를 치움 */
+    c.ghost=3;c.ghostO=ov;c.stopT=0;}                         /* 보이는 곳이면 한쪽이 먼저 빠져나가게 */
+}
+{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{regionTick(dt);jamTick(dt);}catch(e){try{frameErr(e);}catch(_){}}};}
 
 requestAnimationFrame(frame);
 })();
