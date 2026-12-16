@@ -8056,7 +8056,7 @@ function deptShoppers(dt){for(const s of DEPT.sh){const h=s.h;const dP=Math.hypo
 /* ============ v105: 항공기(전투기·헬기)·전차 탑승 시스템 ============ */
 const AIRS=[],AIR_EXTRA=[],AMIS=[],AFLR=[];
 const AIR_SPEC={
-  jet:{name:'F-35형 스텔스 전투기',hp:800,armor:.3,vmax:110,vstall:26,vrot:33,gun:{ammo:520,rate:13,dmg:30,range:1100},mis:8,flares:14,H:1.6,price:0},
+  jet:{name:'F-35형 스텔스 전투기',hp:800,armor:.3,vmax:165,vstall:26,vrot:33,gun:{ammo:520,rate:13,dmg:30,range:1100},mis:8,flares:14,H:1.6,price:0},
   mheli:{name:'AH-64형 공격헬기',hp:650,armor:.35,vmax:80,gun:{ammo:1500,rate:22,dmg:11,range:800},mis:12,flares:16,H:1.0},
   heli:{name:'민간 헬리콥터',hp:320,armor:.7,vmax:70,gun:null,mis:0,flares:0,H:.55},
   tank:{name:'M1형 전차',hp:1000,armor:.14,vmax:18,gun:{ammo:700,rate:10,dmg:9,range:600},mis:40,flares:0,H:0}
@@ -8629,7 +8629,7 @@ function cloudUpdate(){if(!CLD.ok)return;const cx=camera.position.x,cz=camera.po
 var _LR0=null;
 {const _uch=updateChunks;updateChunks=function(force){const a=P.ac;if(!a||a.kind==='tank'||force){if(_LR0!==null&&!a){LOADR=_LR0;_LR0=null;}return _uch(force);}
   if(_LR0===null)_LR0=LOADR;const low=isTouch||quality==='low';LOADR=a.kind==='jet'?(low?5:6):(low?4:5);
-  const sp=a.kind==='jet'?a.v:Math.hypot(a.vx||0,a.vz||0),ah=Math.min(380,sp*2.6),hx=a.kind==='jet'?Math.sin(a.yaw)*Math.cos(a.pitch):(sp>1?a.vx/sp:0),hz=a.kind==='jet'?Math.cos(a.yaw)*Math.cos(a.pitch):(sp>1?a.vz/sp:0);
+  const sp=a.kind==='jet'?a.v:Math.hypot(a.vx||0,a.vz||0),ah=Math.min(520,sp*3),hx=a.kind==='jet'?Math.sin(a.yaw)*Math.cos(a.pitch):(sp>1?a.vx/sp:0),hz=a.kind==='jet'?Math.cos(a.yaw)*Math.cos(a.pitch):(sp>1?a.vz/sp:0);
   const ox=P.x,oz=P.z;P.x=a.x+hx*ah;P.z=a.z+hz*ah;try{const t0=performance.now(),bud=low?7:11;for(let i=0;i<10;i++){const n0=chunks.size;_uch(false);if(chunks.size===n0&&i>0)break;if(performance.now()-t0>bud)break;}}finally{P.x=ox;P.z=oz;}};}
 
 /* ============ v106: 거대 군사기지 (Fort Neon) ============ */
