@@ -9976,7 +9976,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261216-234600';
+const NB_BUILD='20261217-062514';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -10157,6 +10157,66 @@ const CANOPIES=new Map();
 {const _d=mpDrop;mpDrop=function(id){const r=MP.remotes.get(id);if(r&&r.ap){for(const a of r.ap)scene.remove(a.g);r.ap=[];}const cn=CANOPIES.get(id);if(cn){scene.remove(cn);CANOPIES.delete(id);}return _d(id);};}
 /* 혼자 할 때도 버튼·버전 확인은 돌아가게 */
 {const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{if(!MP.room){skyBtnTick();verTick(dt);}}catch(e){}};}
+
+/* ===== v127: 멀티 '각자 화면이 다른' 버그 정리 =====
+   1) 군사기지 기체는 각자 화면에 따로 있어서, 친구가 훔쳐 이륙해도 내 화면엔 기지에 그대로 세워져 보였음
+      → 누가 기지 기체를 가져가면 다른 사람 화면에서 그 기체를 치우고, 친구 기체 모양만 움직이게
+   2) 친구가 쏘는 총알(궤적·소리)과 기체 기관포가 안 보였음 → 보이고 들리게
+   3) 친구 기체가 추락·폭발해도 내 화면에선 그냥 사라졌음 → 폭발이 보이게 */
+
+/* ---------- 1) 기지 기체 ---------- */
+const MY_TAKEN=new Set(),REMOTE_TAKEN=new Set();
+{const _sa=spawnAir;spawnAir=function(kind,x,z,yaw,opt){const a=_sa.apply(this,arguments);
+  if(a&&opt&&opt.mil){a.baseKey=kind+':'+Math.round(x)+':'+Math.round(z);
+    if(REMOTE_TAKEN.has(a.baseKey)){a.g.visible=false;setTimeout(()=>{try{if(P.ac!==a)airRemove(a);}catch(e){}},0);}}
+  return a;};}
+function baseSyncTick(){
+  for(const a of AIRS)if(a.baseKey&&a.stolen)MY_TAKEN.add(a.baseKey);
+  if(!MPF.ref)return;
+  REMOTE_TAKEN.clear();for(const[id,s]of MPF.peers)if(Array.isArray(s.bt))for(const k of s.bt)if(typeof k==='string')REMOTE_TAKEN.add(k);
+  for(let i=AIRS.length-1;i>=0;i--){const a=AIRS[i];if(a.baseKey&&REMOTE_TAKEN.has(a.baseKey)&&a!==P.ac&&!a.stolen)airRemove(a);}
+}
+
+/* ---------- 2) 친구 총알 ---------- */
+let MPSHOT_N=0,MPSHOT=null;
+{const _rw=rayWorld;rayWorld=function(o,d,maxT,skip){const r=_rw(o,d,maxT,skip);
+  if(_fireNow116&&MPF.ref){const t=Math.min(r.t,maxT||300);MPSHOT={hx:o.x+d.x*t,hy:o.y+d.y*t,hz:o.z+d.z*t};}return r;};}
+{const _f=fire;fire=function(){const n0=MPSHOT;MPSHOT=null;const r=_f.apply(this,arguments);
+  if(MPSHOT&&MPF.ref&&P.cur!=='fist'){MPSHOT_N++;MPSHOT.w=P.cur;MPSHOT.ox=P.x+Math.sin(P.h)*.45;MPSHOT.oy=P.y+1.38;MPSHOT.oz=P.z+Math.cos(P.h)*.45;}else if(!MPSHOT)MPSHOT=n0;
+  return r;};}
+function airShotRec(a,w,range){if(!MPF.ref||a!==P.ac)return;const cp=Math.cos(a.pitch||0),dx=Math.sin(a.yaw)*cp,dy=Math.sin(a.pitch||0),dz=Math.cos(a.yaw)*cp;
+  MPSHOT_N++;MPSHOT={w,ox:a.x+dx*4,oy:a.y,oz:a.z+dz*4,hx:a.x+dx*range,hy:a.y+dy*range,hz:a.z+dz*range};}
+{const _g=gunShot;gunShot=function(a){const r=_g.apply(this,arguments);airShotRec(a,'minigun',700);return r;};}
+{const _m=mgShot;mgShot=function(a){const r=_m.apply(this,arguments);airShotRec(a,'lmg',400);return r;};}
+{const _t=tankShot;tankShot=function(a){const r=_t.apply(this,arguments);airShotRec(a,'sniper',300);return r;};}
+function remoteShots(r,s){const S=s.sh;if(!Array.isArray(S)||S.length<8||!S.slice(2).every(v=>typeof v==='number'&&isFinite(v)))return;
+  const n=S[0]|0;if(r.shN===undefined){r.shN=n;return;}const k=Math.min(3,n-r.shN);r.shN=n;if(k<=0)return;
+  const d=Math.hypot(S[2]-P.x,S[4]-P.z);if(d>900)return;
+  for(let i=0;i<k;i++){const j=i?.6:0;tracer({x:S[2],y:S[3],z:S[4]},{x:S[5]+R(-j,j),y:S[6]+R(-j,j),z:S[7]+R(-j,j)});}
+  try{const id=GSP[S[1]]?S[1]:'rifle';gunSnd(id,clamp(1-d/700,.08,1)*.9,d);}catch(e){}
+  try{burst(S[5],S[6],S[7],4,SPK,3);}catch(e){}}
+
+/* ---------- 3) 친구 기체 폭발 ---------- */
+let MPBOOM_N=0,MPBOOM=null;
+{const _ac=airCrash;airCrash=function(a){const was=!a.dead&&(a===P.ac||a.stolen||a.myOwn);const r=_ac.apply(this,arguments);
+  if(was&&MPF.ref){MPBOOM_N++;MPBOOM=[a.x,a.y,a.z,a.kind==='jet'?2.3:a.kind==='tank'?1.4:1.8];}return r;};}
+function remoteBoom(r,s){const B=s.bx;if(!Array.isArray(B)||B.length<5||!B.every(v=>typeof v==='number'&&isFinite(v)))return;
+  const n=B[0]|0;if(r.bxN===undefined){r.bxN=n;return;}if(n<=r.bxN)return;r.bxN=n;
+  if(Math.hypot(B[1]-P.x,B[3]-P.z)<1500)try{bigBoom(B[1],B[2]+1,B[3],B[4]);}catch(e){}
+  if(r.air){scene.remove(r.air.g);r.air=null;}}
+
+/* ---------- 보내기 / 받기 ---------- */
+{const _x=mpExtra;mpExtra=function(p){_x(p);const q=v=>Math.round(v*100)/100;
+  p.bt=MY_TAKEN.size?[...MY_TAKEN].slice(-24):0;
+  p.sh=MPSHOT&&MPSHOT_N?[MPSHOT_N,MPSHOT.w||'rifle',q(MPSHOT.ox),q(MPSHOT.oy),q(MPSHOT.oz),q(MPSHOT.hx),q(MPSHOT.hy),q(MPSHOT.hz)]:0;
+  p.bx=MPBOOM?[MPBOOM_N,q(MPBOOM[0]),q(MPBOOM[1]),q(MPBOOM[2]),MPBOOM[3]]:0;};}
+/* 쏘는 순간 바로 보내기 (0.1초 묶음) */
+let MPSHOT_SENT=0;
+{const _u=updateMP;updateMP=function(dt){_u(dt);
+  try{baseSyncTick();}catch(e){}
+  if(!MPF.ref)return;
+  if(MPSHOT_N!==MPSHOT_SENT&&time-(MPF.lastSh||0)>.1){MPSHOT_SENT=MPSHOT_N;MPF.lastSh=time;mpSend(true);}
+  for(const[id,r]of MP.remotes){const s=MPF.peers.get(id)||{};try{remoteShots(r,s);remoteBoom(r,s);}catch(e){}}};}
 
 requestAnimationFrame(frame);
 })();
