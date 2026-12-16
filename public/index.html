@@ -9901,7 +9901,7 @@ function airPuppet(r,s,dt){const A=s.a;
     if(r.car&&s.ck&&CARGEO[s.ck]&&r.car.userData.kind!==s.ck){const key=r.car.userData.key,col=Array.isArray(s.c)?s.c[3]:'#c33';scene.remove(r.car);r.car=puppetCar(s.ck,col);r.car.userData.key=key;r.car.userData.kind=s.ck;r.car.position.set(r.x,r.y-.1,r.z);r.car.rotation.y=+s.c[0]||0;}
     /* 같이 탄 친구 */
     if(Array.isArray(s.ride)){const rc=rideCar(s.ride[0]);
-      if(rc){const w=seatWorld(rc.x,rc.y,rc.z,rc.h,rc.len,rc.wid,s.ride[1]|0,rc.n),aim=!!s.aim;
+      if(rc){const w=seatWorld(rc.x,rc.y,rc.z,rc.h,rc.len,rc.wid,s.ride[1]|0,rc.n),aim=!!s.aim&&rc.len>0;
         r.inCar=!aim;r.h.g.visible=aim&&!P.inRoom;
         if(aim){r.h.g.position.set(w.x+w.ox*w.side*.85,w.y+.35,w.z+w.oz*w.side*.85);r.h.g.rotation.y=r.hh;try{poseHuman(r.h,{spd:0,hold:1,aim:1});}catch(e){}}
         r.tag.position.set(w.x,w.y+2.4,w.z);r.x=w.x;r.z=w.z;}}
@@ -9938,8 +9938,8 @@ function rideExit(msg){const R_=P.ride;if(!R_)return;P.ride=null;const rc=rideCa
   if(!rc){R_.lost+=dt;if(R_.lost>1){rideExit('운전자가 내려서 같이 내렸어요.');return _u(dt);}}else R_.lost=0;
   P.ads=false;if(view==='fp')view='tp';
   const res=_u(dt);
-  if(rc){const w=seatWorld(rc.x,rc.y,rc.z,rc.h,rc.len,rc.wid,R_.seat,rc.n),aim=(aiming||P.aimT>0)&&P.cur!=='fist';
-    P.x=w.x;P.z=w.z;P.y=w.y+.3;P.vy=0;P.svx=P.svz=0;P.grounded=true;P.swim=false;
+  if(rc){const w=seatWorld(rc.x,rc.y,rc.z,rc.h,rc.len,rc.wid,R_.seat,rc.n),aim=(aiming||P.aimT>0)&&P.cur!=='fist'&&rc.len>0;if(rc.len<0){aiming=false;fireHeld=false;}
+    P.x=w.x;P.z=w.z;P.y=w.y+(rc.len<0?0:.3);P.vy=0;P.svx=P.svz=0;P.grounded=true;P.swim=false;
     const g=P.model&&P.model.g;if(g){g.visible=aim;if(aim){g.position.set(w.x+w.ox*w.side*.85,w.y+.35,w.z+w.oz*w.side*.85);g.rotation.y=camYaw;}}}
   return res;};}
 /* 내가 탄 차(운전자·같이 탄 친구)는 내 총에 안 맞음 */
@@ -9974,6 +9974,189 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
     const heavy=v.w==='boomac'||v.w==='boom';airDamage(a,clamp(v.d,0,600),heavy);return;}
   return _oh(v);};}
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
+
+/* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
+const NB_BUILD='20261216-234600';
+
+/* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
+let MP_RAN=-1;
+{const _u=updateMP;updateMP=function(dt){MP_RAN=time;return _u(dt);};}
+{const _e=updateEnv2;updateEnv2=function(dt){try{return _e(dt);}finally{if(MP.room&&MP_RAN!==time){try{updateMP(dt);}catch(e){}}}};}
+let VER_T=20,VER_NEW=false;
+function verTick(dt){
+  let host='';try{host=(typeof location!=='undefined'&&location.hostname)||'';}catch(e){}
+  if(VER_NEW||!/netlify\.app$/.test(host))return;VER_T-=dt;if(VER_T>0)return;VER_T=90;
+  fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/NB_BUILD='([^']+)'/);
+    if(m&&m[1]!==NB_BUILD){VER_NEW=true;notify('🔄 게임이 업데이트됐어요! 새로고침하면 새 버전으로 바뀌어요.',8);try{mpSay('알림','새 버전이 나왔어요. 새로고침해 주세요.');}catch(e){}}}).catch(()=>{});}
+
+/* ---------- 1) 좌석: 기체도 탈 수 있게 (전투기 2 · 공격헬기 4 · 헬기 2) ---------- */
+const AIR_SEATS={jet:2,mheli:4,heli:2,tank:1};
+const AIR_KIDX={jet:1,mheli:2,heli:3,tank:4},AIR_KBYI=['','jet','mheli','heli','tank'];
+const AIR_SEAT_LOCAL={jet:[[0,1.2,.25],[0,-.1,.4]],mheli:[[0,1.5,.1],[0,.3,.35],[-.85,-1.3,-.15],[.85,-1.3,-.15]],heli:[[-.42,.8,0],[.42,.8,0]],tank:[[0,0,1.3]]};
+function seatLocal(len,wid,i,n){
+  if(len<0){const T=AIR_SEAT_LOCAL[AIR_KBYI[-len]]||[[0,0,0]];const v=T[Math.min(i,T.length-1)];return[v[0],v[1],v[2]];}
+  if(n>5){if(i===0)return[-wid*.25,len*.38,0];const k=i-1,row=Math.floor(k/2);return[(k%2?1:-1)*wid*.26,len*.25-row*1.15,0];}
+  if(i<2)return[(i?1:-1)*wid*.24,len*.02,0];if(i===4)return[0,-len*.2,0];return[(i===3?1:-1)*wid*.24,-len*.2,0];}
+function seatWorld(cx,cy,cz,h,len,wid,i,n){const L=seatLocal(len,wid,i,n),c=Math.cos(h),s=Math.sin(h);
+  return{x:cx+L[0]*c+L[1]*s,y:cy+(L[2]||0),z:cz-L[0]*s+L[1]*c,side:L[0]>=0?1:-1,ox:c,oz:-s};}
+function rideCar(driverId){
+  if(driverId===MPF.uid){const c=P.car;if(c)return{x:c.x,y:c.y||0,z:c.z,h:c.h,len:c.spec.len,wid:c.spec.wid,n:seatsOfKind(c.kind)};
+    const a=P.ac;if(a&&!a.dead&&a.kind!=='tank')return{x:a.x,y:a.y,z:a.z,h:a.yaw,len:-AIR_KIDX[a.kind],wid:0,n:AIR_SEATS[a.kind],air:a.kind};return null;}
+  const rm=MP.remotes.get(driverId),s=MPF.peers.get(driverId);if(!rm||!s)return null;
+  if(rm.air&&rm.air.kind!=='tank'){const a=rm.air;return{x:a.x,y:a.y,z:a.z,h:a.yaw,len:-AIR_KIDX[a.kind],wid:0,n:AIR_SEATS[a.kind],air:a.kind};}
+  if(!Array.isArray(s.c)||!rm.car)return null;
+  return{x:rm.x,y:rm.y-.1,z:rm.z,h:+s.c[0]||0,len:+s.c[1]||4.6,wid:+s.c[2]||1.9,n:+s.cs||seatsOfKind(s.ck)};}
+function rideFindCar(){let best=null,bd=1e9;
+  for(const[id,r]of MP.remotes){const s=MPF.peers.get(id)||{};if(s.dead)continue;
+    if(r.air&&r.air.kind!=='tank'){const a=r.air,agl=a.y-groundY(a.x,a.z,a.y)-((AIR_SPEC[a.kind]&&AIR_SPEC[a.kind].H)||0);
+      const d=Math.hypot(a.x-P.x,a.z-P.z);if(agl<5&&d<(a.kind==='jet'?7:6.5)&&d<bd){bd=d;best=id;}continue;}
+    if(!r.car||!Array.isArray(s.c))continue;
+    const h=+s.c[0]||0,len=+s.c[1]||4.6,wid=+s.c[2]||1.9,rx=P.x-r.x,rz=P.z-r.z,c=Math.cos(h),sn=Math.sin(h);
+    const lx=rx*c-rz*sn,lz=rx*sn+rz*c;if(Math.abs(lx)>wid/2+2.5||Math.abs(lz)>len/2+1.5)continue;const d=Math.hypot(rx,rz);if(d<bd){bd=d;best=id;}}
+  return best;}
+
+/* ---------- 2) 자유낙하 · 낙하산 ---------- */
+function canopyMesh(){
+  const g=new THREE.Group(),span=8.2,chord=3.1,cells=9,R=9.5,th=.42;
+  const cA=new THREE.MeshStandardMaterial({color:0xe4572e,roughness:.72,side:THREE.DoubleSide}),cB=new THREE.MeshStandardMaterial({color:0xf2efe6,roughness:.72,side:THREE.DoubleSide});
+  const rib=new THREE.MeshStandardMaterial({color:0x2a2c31,roughness:.8,side:THREE.DoubleSide}),lineM=new THREE.MeshBasicMaterial({color:0x2b2b2b});
+  const can=new THREE.Group();can.position.set(0,5.3,.25);g.add(can);
+  const ang=span/R,anchors=[];
+  for(let i=0;i<cells;i++){const t=(i+.5)/cells-.5,a=t*ang,x=Math.sin(a)*R,y=(Math.cos(a)-1)*R,w=span/cells*1.02;
+    const c=new THREE.Mesh(new THREE.BoxGeometry(w,th,chord),i%2?cB:cA);c.position.set(x,y,0);c.rotation.z=-a;c.castShadow=true;can.add(c);
+    /* 앞쪽 공기 흡입구(검은 띠)와 둥근 앞날 */
+    const lip=new THREE.Mesh(new THREE.BoxGeometry(w*.96,th*.7,.08),rib);lip.position.set(x,y-.02,chord/2+.03);lip.rotation.z=-a;can.add(lip);
+    const nose=new THREE.Mesh(new THREE.CylinderGeometry(th*.5,th*.5,w,10,1,true),i%2?cB:cA);nose.rotation.z=Math.PI/2-a;nose.position.set(x,y,chord/2-.05);can.add(nose);
+    if(i===0||i===cells-1||i===2||i===cells-3)for(const z of[chord*.32,-chord*.32])anchors.push([x,y-th/2+5.3,z+.25]);}
+  /* 셀 사이 갈비살 */
+  for(let i=0;i<=cells;i++){const t=i/cells-.5,a=t*ang,x=Math.sin(a)*R,y=(Math.cos(a)-1)*R;
+    const r=new THREE.Mesh(new THREE.BoxGeometry(.03,th*1.02,chord*1.01),rib);r.position.set(x,y,0);r.rotation.z=-a;can.add(r);}
+  /* 줄: 몸통(어깨) → 캐노피 아래 */
+  const H=[0,1.45,0],up=new THREE.Vector3(0,1,0);
+  for(const p of anchors){const dx=p[0]-H[0],dy=p[1]-H[1],dz=p[2]-H[2],L=Math.hypot(dx,dy,dz);const l=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,L,4),lineM);
+    l.position.set(H[0]+dx/2,H[1]+dy/2,H[2]+dz/2);l.quaternion.setFromUnitVectors(up,new THREE.Vector3(dx/L,dy/L,dz/L));g.add(l);}
+  /* 조종 줄 손잡이 */
+  for(const sx of[-1,1]){const k=new THREE.Mesh(new THREE.BoxGeometry(.06,.18,.06),rib);k.position.set(sx*.32,1.55,.1);g.add(k);}
+  g.visible=false;scene.add(g);return g;}
+let MY_CANOPY=null;
+function skyStart(vy,vx,vz,msg){P.sky={mode:'fall',t:0,vx:vx||0,vz:vz||0,inf:0};P.vy=vy||6;P.grounded=false;P.swim=false;P.chute=false;
+  try{if(P.chuteM)P.chuteM.visible=false;}catch(e){}if(P.model&&P.model.g)P.model.g.visible=true;
+  notify(msg||'🪂 비상탈출! Space(또는 🪂 버튼)로 낙하산을 펴세요. 낮아지면 자동으로 펴져요. WASD로 이동',3.5);mpSend(true);}
+function skyDeploy(){const S=P.sky;if(!S||S.mode!=='fall')return;S.mode='chute';S.inf=0;if(!MY_CANOPY)MY_CANOPY=canopyMesh();MY_CANOPY.visible=true;
+  try{noise(180,.5,.35);}catch(e){}notify('🪂 낙하산 펼침!',1.4);mpSend(true);}
+function skyEnd(){P.sky=null;if(MY_CANOPY)MY_CANOPY.visible=false;const g=P.model&&P.model.g;if(g){g.rotation.x=0;g.rotation.z=0;}P.vy=0;P.grounded=true;P.svx=P.svz=0;mpSend(true);}
+function skyStep(dt){const S=P.sky;S.t+=dt;
+  const gy=groundY(P.x,P.z,P.y+.5),agl=P.y-gy;
+  if(S.mode==='fall'&&((keys.Space&&S.t>.5)||S.req)&&agl>6)skyDeploy();S.req=false;
+  if(S.mode==='fall'&&agl<130&&P.vy<0)skyDeploy();
+  const mv=getMove(),fx=Math.sin(camYaw),fz=Math.cos(camYaw),rx=-Math.cos(camYaw),rz=Math.sin(camYaw);
+  let dx=fx*-mv.y+rx*mv.x,dz=fz*-mv.y+rz*mv.x;const ml=Math.hypot(dx,dz);if(ml>1){dx/=ml;dz/=ml;}
+  if(S.mode==='fall'){P.vy=Math.max(-55,P.vy-9.8*dt);const k=Math.min(1,dt*1.3);S.vx+=(dx*15-S.vx)*k;S.vz+=(dz*15-S.vz)*k;}
+  else{S.inf=Math.min(1,S.inf+dt*1.8);P.vy+=(-4.3-P.vy)*Math.min(1,dt*(S.inf<1?4:2.2));const k=Math.min(1,dt*.9);S.vx+=(dx*9.5-S.vx)*k;S.vz+=(dz*9.5-S.vz)*k;}
+  const q=collideCircle(P.x+S.vx*dt,P.z+S.vz*dt,.35,P.y);P.x=q[0];P.z=q[1];P.y+=P.vy*dt;
+  const hs=Math.hypot(S.vx,S.vz);if(hs>.6)P.h=lerpAng(P.h,Math.atan2(S.vx,S.vz),Math.min(1,dt*3));
+  const g=P.model&&P.model.g,bank=clamp(-mv.x*.35,-.35,.35);S.bank=(S.bank||0)+(bank-(S.bank||0))*Math.min(1,dt*3);
+  if(g){g.visible=true;g.position.set(P.x,P.y,P.z);g.rotation.y=P.h;g.rotation.x=S.mode==='fall'?1.25:.08;g.rotation.z=S.mode==='fall'?S.bank*.6:S.bank*.4;
+    try{poseHuman(P.model,{spd:0,hold:0});}catch(e){}}
+  if(MY_CANOPY&&S.mode==='chute'){const c=MY_CANOPY;c.position.set(P.x,P.y,P.z);c.rotation.order='YXZ';c.rotation.y=P.h;c.rotation.z=S.bank;c.rotation.x=-.08;const k=.25+.75*S.inf;c.scale.set(k,.6+.4*S.inf,k);}
+  const gy2=groundY(P.x,P.z,P.y+1);
+  if(P.y<=gy2){P.y=gy2;const v=-P.vy;
+    if(S.mode==='fall'){if(v>30){hurt(400);notify('낙하산을 펴지 못했어요...',2);}else if(v>16)hurt((v-16)*5);}
+    else notify('착지!',1);
+    skyEnd();}
+}
+/* 플레이어 업데이트: 하늘에 있는 동안은 낙하 물리만 */
+{const _u=updatePlayer;updatePlayer=function(dt){if(P.sky&&!P.ac&&!P.ride&&state==='play'){try{skyStep(dt);}catch(e){try{frameErr(e);}catch(_){}P.sky=null;}return;}return _u(dt);};}
+/* 카메라: 낙하 중엔 조금, 낙하산 펴면 더 멀리서 3인칭 / 탑승 사격은 확대 없이 */
+{const _c=updateCamera;updateCamera=function(dt){
+  if(P.ride){P.adsK=0;}
+  const r=_c.apply(this,arguments);
+  if(P.ride){camera.fov+=(68-camera.fov)*Math.min(1,8*dt);camera.updateProjectionMatrix();}
+  let rideAir=null;if(P.ride){const rc=rideCar(P.ride.id);if(rc&&rc.len<0)rideAir=rc;}
+  if((P.sky&&!P.ac)||rideAir){const ch=rideAir?true:P.sky.mode==='chute',dist=rideAir?(rideAir.air==='jet'?16:13):ch?14:8.5,ty=rideAir?2:ch?3.2:1;camPitch=clamp(camPitch,-1.3,.35);
+    const cp=Math.cos(camPitch),dx=Math.sin(camYaw)*cp,dy=Math.sin(camPitch),dz=Math.cos(camYaw)*cp;camDist=dist;
+    camera.up.set(0,1,0);camera.position.set(P.x-dx*dist,P.y+ty-dy*dist,P.z-dz*dist);camera.lookAt(P.x+dx*4,P.y+ty+dy*4,P.z+dz*4);}
+  return r;};}
+/* 기존 '낙하산 탈출'을 자유낙하로 바꿈 (F 두 번) */
+{const _l=airLeave;airLeave=function(force){const a=P.ac;const r=_l.apply(this,arguments);
+  if(a&&P.chute&&!force){let vx=0,vz=0;if(a.kind==='jet'){const sp=Math.min(25,(a.v||0)*.25);vx=Math.sin(a.yaw)*sp;vz=Math.cos(a.yaw)*sp;}else{vx=(a.vx||0)*.5;vz=(a.vz||0)*.5;}
+    P.y=a.y+3;skyStart(9,vx,vz);}
+  return r;};}
+/* 같이 탄 기체에서 내리면(공중) 자유낙하 */
+{const _re=rideExit;rideExit=function(msg){const R_=P.ride;let w=null,air=false;
+  if(R_){const rc=rideCar(R_.id);if(rc){w=seatWorld(rc.x,rc.y,rc.z,rc.h,rc.len,rc.wid,R_.seat,rc.n);air=rc.len<0;}}
+  const y0=P.y;const r=_re.apply(this,arguments);
+  const agl=(w?w.y:y0)-groundY(w?w.x:P.x,w?w.z:P.z,(w?w.y:y0)+1);
+  if(agl>6){if(w){P.x=w.x;P.z=w.z;P.y=w.y+1.5;}else P.y=y0;skyStart(6,0,0,'🪂 탈출! Space(또는 🪂 버튼)로 낙하산 · WASD 이동');}
+  return r;};}
+/* 비상탈출: J 키 / 터치 버튼 */
+function ejectNow(){
+  if(P.ac){const a=P.ac;if(a.kind==='tank'){notify('전차는 비상탈출 대신 F로 내리세요.',1.6);return;}
+    const agl=a.y-groundY(a.x,a.z,a.y)-((a.spec&&a.spec.H)||0);if(agl<4){airExit();return;}airLeave(false);return;}
+  if(P.ride){rideExit('비상탈출!');}}
+addEventListener('keydown',e=>{if(e.repeat||state!=='play')return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+  if(e.code==='KeyJ'){if(P.ac||P.ride){e.preventDefault();ejectNow();}}
+  if(e.code==='Space'&&P.sky&&P.sky.mode==='fall'){e.preventDefault();P.sky.req=true;}},true);
+const skyBtns=document.createElement('div');skyBtns.style.cssText='position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 110px);transform:translateX(-50%);z-index:8;display:none;gap:10px';
+function mkSkyBtn(t,fn){const b=document.createElement('button');b.textContent=t;b.style.cssText='min-width:96px;height:52px;border-radius:14px;border:1px solid rgba(255,255,255,.5);background:rgba(200,60,40,.85);color:#fff;font:800 16px "Noto Sans KR",sans-serif;touch-action:none;padding:0 14px';
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn();});skyBtns.appendChild(b);return b;}
+const btnEject=mkSkyBtn('⚠️ 비상탈출',()=>ejectNow()),btnChute=mkSkyBtn('🪂 낙하산',()=>{if(P.sky)P.sky.req=true;});
+document.body.appendChild(skyBtns);
+function skyBtnTick(){const inAir=(P.ac&&P.ac.kind!=='tank'&&!P.ac.onGround)||(P.ride&&(()=>{const rc=rideCar(P.ride.id);return rc&&rc.len<0;})());
+  const fall=!!(P.sky&&P.sky.mode==='fall');const show=state==='play'&&(inAir||fall);
+  skyBtns.style.display=show&&(isTouch||fall)?'flex':'none';btnEject.style.display=inAir?'block':'none';btnChute.style.display=fall?'block':'none';}
+
+/* ---------- 3) 친구에게 보내는 정보 추가: 세워둔 기체 · 경찰헬기 · 낙하 상태 · 버전 ---------- */
+let AP_SEND_T=0;
+{const _x=mpExtra;mpExtra=function(p){_x(p);const q=v=>Math.round(v*100)/100;
+  p.sk=P.sky?(P.sky.mode==='chute'?2:1):0;p.bv=NB_BUILD;
+  if(time-AP_SEND_T>.5){AP_SEND_T=time;
+    const L=AIRS.filter(a=>!a.dead&&a!==P.ac&&a.g&&(!a.mil||a.stolen)&&Math.hypot(a.x-P.x,a.z-P.z)<700).slice(0,4).map(a=>[a.kind,q(a.x),q(a.y),q(a.z),q(a.yaw),q(a.pitch||0),q(a.roll||0)]);
+    p.ap=L.length?L:0;}
+  if(Array.isArray(p.n)||p.n===0){try{if(heli&&!heli.dead&&heli.g){const L=Array.isArray(p.n)?p.n:[];L.push([7,Math.round(heli.g.position.x*10)/10,Math.round(heli.g.position.z*10)/10,Math.round(heli.g.rotation.y*100)/100,Math.round(heli.g.position.y*10)/10]);p.n=L;}}catch(e){}}};}
+
+/* ---------- 4) 친구 화면 그리기 보강 ---------- */
+function npcPuppetFree(r){if(!r.np)return;for(const o of r.np){if(!o)continue;if(o.hm)freeHuman(o.hm);if(o.g)scene.remove(o.g);}r.np=[];}
+function npcPuppets(r,s,dt){
+  r.np=r.np||[];const L=Array.isArray(s.n)?s.n:[];const far=Math.hypot(r.x-P.x,r.z-P.z)>500;
+  const kill=o=>{if(!o)return;if(o.hm)freeHuman(o.hm);if(o.g)scene.remove(o.g);};
+  const n_=Math.max(L.length,r.np.length);
+  for(let i=0;i<n_;i++){const d=L[i],o=r.np[i];
+    if(!d||far||!Array.isArray(d)||d.length<4||!d.every(v=>typeof v==='number'&&isFinite(v))){kill(o);r.np[i]=null;continue;}
+    const t=d[0]|0;
+    if(!o||o.t!==t){kill(o);const n={t,x:d[1],z:d[2],yaw:d[3],y:d[4]||0,ph:0};
+      if(t===7){const a=buildAir('heli');a.kind='heli';a.spec=AIR_SPEC.heli;a.rot=1;a.rotA=0;a.g.rotation.order='YXZ';scene.add(a.g);n.a=a;n.g=a.g;}
+      else if(t>=5)n.g=puppetCar('police',t===6?'#4d5a2b':'#f2f3f5');else n.hm=makeHuman(NPC_LOOK[t]||NPC_LOOK[0]);
+      r.np[i]=n;}
+    const n=r.np[i],k=Math.min(1,dt*8),ox=n.x,oz=n.z;n.x+=(d[1]-n.x)*k;n.z+=(d[2]-n.z)*k;n.yaw+=angDiff(d[3],n.yaw)*k;if(t===7)n.y+=((d[4]||60)-n.y)*k;
+    const sp=Math.hypot(n.x-ox,n.z-oz)/Math.max(dt,.001);
+    if(n.a){const a=n.a;a.x=n.x;a.y=n.y;a.z=n.z;a.yaw=n.yaw;a.pitch=0;a.roll=0;a.rot=1;try{airPose(a);}catch(e){}}
+    else if(n.g){n.g.position.set(n.x,groundY(n.x,n.z),n.z);n.g.rotation.y=n.yaw;}
+    else{const y=groundY(n.x,n.z);n.ph+=dt*Math.min(12,sp*1.6);n.hm.g.position.set(n.x,y,n.z);n.hm.g.rotation.y=n.yaw;try{poseHuman(n.hm,{ph:n.ph,spd:sp,hold:t===4?0:1});}catch(e){}}}
+  r.np=r.np.filter(Boolean);}
+function apPuppets(r,s){r.ap=r.ap||[];const L=Array.isArray(s.ap)?s.ap:[];const far=Math.hypot(r.x-P.x,r.z-P.z)>900;
+  for(let i=0;i<Math.max(L.length,r.ap.length);i++){const d=L[i],o=r.ap[i];
+    if(!d||far||!Array.isArray(d)||d.length<7||!AIR_SPEC[d[0]]||!d.slice(1).every(v=>typeof v==='number'&&isFinite(v))){if(o)scene.remove(o.g);r.ap[i]=null;continue;}
+    if(!o||o.kind!==d[0]){if(o)scene.remove(o.g);const a=buildAir(d[0]);a.kind=d[0];a.spec=AIR_SPEC[d[0]];a.rot=0;a.rotA=0;a.g.rotation.order='YXZ';scene.add(a.g);r.ap[i]=a;}
+    const a=r.ap[i];a.x=d[1];a.y=d[2];a.z=d[3];a.yaw=d[4];a.pitch=d[5];a.roll=d[6];try{airPose(a);}catch(e){}}
+  r.ap=r.ap.filter(Boolean);}
+const CANOPIES=new Map();
+{const _u=updateMP;updateMP=function(dt){
+  _u(dt);try{skyBtnTick();verTick(dt);}catch(e){}
+  if(!MPF.ref)return;
+  for(const[id,r]of MP.remotes){const s=MPF.peers.get(id)||{};
+    try{apPuppets(r,s);}catch(e){}
+    if(!r.bvWarned&&s.t&&s.bv!==NB_BUILD){r.bvWarned=true;mpSay('⚠️',`${r.nm} 님과 게임 버전이 달라요. 서로 안 보이는 게 생길 수 있으니 둘 다 새로고침해 주세요.`);}
+    /* 낙하 중인 친구 */
+    const sk=s.sk|0,g=r.h.g;let cn=CANOPIES.get(id);
+    if(sk&&!r.inAir&&!r.inCar){g.rotation.x=sk===1?1.25:.08;r.skyOn=true;
+      if(sk===2){if(!cn){cn=canopyMesh();CANOPIES.set(id,cn);}cn.visible=true;cn.position.set(r.x,r.y,r.z);cn.rotation.order='YXZ';cn.rotation.y=r.hh;cn.rotation.x=-.08;}
+      else if(cn)cn.visible=false;}
+    else{if(r.skyOn){g.rotation.x=0;r.skyOn=false;}if(cn)cn.visible=false;}}
+};}
+{const _d=mpDrop;mpDrop=function(id){const r=MP.remotes.get(id);if(r&&r.ap){for(const a of r.ap)scene.remove(a.g);r.ap=[];}const cn=CANOPIES.get(id);if(cn){scene.remove(cn);CANOPIES.delete(id);}return _d(id);};}
+/* 혼자 할 때도 버튼·버전 확인은 돌아가게 */
+{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{if(!MP.room){skyBtnTick();verTick(dt);}}catch(e){}};}
 
 requestAnimationFrame(frame);
 })();
