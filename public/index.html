@@ -9787,7 +9787,7 @@ function regionTick(dt){regionT-=dt;if(regionT>0)return;regionT=.6;try{const n=r
   return r;};}
 
 /* ---- 3) 개발자 기능: Netlify 등 Claude 밖에서는 비밀번호로 잠금 해제 (이 기기에만 기억) ---- */
-const DEV_PW_H='aa4810c6f98d87e44fc4b258148e746326fe3de098fb2b8a6f1c89dba62b153a';
+const DEV_PW_H='acbe3f5a57b150717c94929b4d419d915c99472c5b9048d0f557b4cb2c6a784c';
 async function devPwHash(s){const b=new TextEncoder().encode('neonbay:'+s);const h=await crypto.subtle.digest('SHA-256',b);return[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function devPwOk(s){try{return(await devPwHash(String(s||'').trim()))===DEV_PW_H;}catch(e){return false;}}
 async function devPwValid(){try{return await devPwOk(localStorage.getItem('nb-devpw'));}catch(e){return false;}}
