@@ -9977,7 +9977,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261217-102847';
+const NB_BUILD='20261217-103554';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -11000,6 +11000,50 @@ function nlGiveItems(s,n){const it=nlItems(s);if(!it.length)return null;
 NL_HELP_X='\n아이템: 구급상자 10개 줘 · 붕대 3개 · 아이템 다 줘 · 가방에 뭐 있어\n없애기: 총 없애줘 · 로켓 빼 · 가방 비워 · 주변 차 없애 · 내 차 없애 · 무적 없애줘';
 var NL_HELP_X;
 {const _r=nlRunLocal;nlRunLocal=function(t){const r=_r(t);r.out=r.out.map(o=>o.startsWith('✔ 편하게 말하면')?o+NL_HELP_X+'\n좌석: 차에서 Ctrl+1~4 (PC 크롬은 Shift+1~4) · "조수석으로"':o);return r;};}
+
+/* ===== v133: 동물은 산·숲·맹그로브 안에서만 · 콘솔 '가방에 방탄복' ===== */
+
+/* ---------- 1) 동물 서식지 ---------- */
+/* 도시 공원·골프장·호수·언덕 마을에서는 안 생김. 숲·맹그로브는 도로·인도 안쪽만, 동굴·UFO 같은 탐험 장소 안도 안 됨 */
+/* 도시 한가운데 외딴 숲 한 칸은 제외: 주변 8칸 중 3칸 이상이 숲·맹그로브·바다·해변·산이어야 '야생' */
+const ANI_WILD=new Map();
+function aniWild(cx,cz){const k=cx*100003+cz;let v=ANI_WILD.get(k);if(v!==undefined)return v;let n=0;
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){if(!i&&!j)continue;let t='';try{t=chunkType(cx+i,cz+j);}catch(e){}if(t==='forest'||t==='mangrove'||t==='mount'||t==='ocean'||t==='beach'||t==='void'||(typeof mtnCell==='function'&&mtnCell(cx+i,cz+j)))n++;}
+  v=n>=3;ANI_WILD.set(k,v);return v;}
+function aniSpotOK(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
+  try{if(seaAt(x,z,2)||wallAt(x,z,1))return false;}catch(e){}
+  try{for(const s of xpSites())if(Math.hypot(x-s.x,z-s.z)<s.R+12)return false;}catch(e){}
+  if(typeof mtnCell==='function'&&mtnCell(cx,cz))return true;
+  let t='';try{t=chunkType(cx,cz);}catch(e){}if(t!=='forest'&&t!=='mangrove'&&t!=='mount')return false;if(!aniWild(cx,cz))return false;
+  const lx=x-cx*CH,lz=z-cz*CH,m=RW+SW+3;return lx>m&&lz>m&&lx<CH-3&&lz<CH-3;}
+aniHabitat=function(x,z){if(!aniSpotOK(x,z))return'';const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
+  if(typeof mtnCell==='function'&&mtnCell(cx,cz))return'mtn';let t='';try{t=chunkType(cx,cz);}catch(e){}return t;};
+/* 움직일 때도 서식지 밖으로는 못 나감 (돌아서거나 멈춤). 이미 밖에 있는 동물은 정리 */
+{const _t=aniTick;aniTick=function(dt){
+  const prev=ANIMALS.map(a=>[a,a.x,a.z]);_t(dt);
+  for(const[a,px,pz]of prev){if(a.dead||!ANIMALS.includes(a))continue;
+    if((a.x!==px||a.z!==pz)&&!aniSpotOK(a.x,a.z)){
+      if(aniSpotOK(px,pz)){a.x=px;a.z=pz;
+        if(a.state==='walk'){a.state='idle';a.t=R(1,3);}
+        else if(a.state==='flee'){a.h+=(Math.random()<.5?1:-1)*Math.PI/2;}
+        else if(a.state==='charge'){a.out=(a.out||0)+dt;if(a.out>2){a.state='idle';a.angry=false;a.t=3;a.out=0;}}
+        a.g.position.set(a.x,a.y,a.z);}
+      else a.lost=(a.lost||0)+dt;}
+    else if(!aniSpotOK(a.x,a.z))a.lost=(a.lost||0)+dt;else{a.lost=0;a.out=0;}}
+  for(let i=ANIMALS.length-1;i>=0;i--){const a=ANIMALS[i];if(!a.dead&&(a.lost||0)>1.5){scene.remove(a.g);ANIMALS.splice(i,1);}}};}
+
+/* ---------- 2) 콘솔: 방탄복 · 가방 채우기 ---------- */
+for(const e of NL_ITEM)if(e[0]==='vest')e[1].push('방탄복','방탄 ?옷','아머','armor','갑옷','방탄');
+{const _o=nlOne;nlOne=function(raw){const s=' '+String(raw).toLowerCase().replace(/[!?.~]+/g,' ').replace(/\s+/g,' ').trim()+' ',n=nlNum(s);
+  const bag=/(가방|인벤|아이템)/.test(s),full=/(가득|꽉|많이|잔뜩|왕창|최대|풀로)/.test(s);
+  if(/(체력|피 |hp)/.test(s)&&/(방탄|아머)/.test(s)&&/(채워|회복|가득|만땅|힐)/.test(s)&&!bag&&!NL_DEL.test(s)){P.hp=100;P.armor=100;return'체력·방탄 가득';}
+  /* 가방 언급 없이 '방탄 입혀/채워' → 지금 방어력 가득 */
+  if(/방탄|아머|갑옷/.test(s)&&/(채워|입혀|입어|착용|가득|만땅|회복)/.test(s)&&!bag&&!/\d|개|체력|피 /.test(s)&&!NL_DEL.test(s)){P.armor=100;return'방어력 100 (가방에 넣으려면 "가방에 방탄복 5개")';}
+  if(bag&&!NL_DEL.test(s)&&/(채워|넣어|넣기|가득|꽉|추가|담아)/.test(s)){const it=nlItems(s);const cnt=clamp(isFinite(n)&&n>0?Math.round(n):full?99:10,1,999);if(!P.inv)P.inv={};
+    if(it.length){for(const k of it)P.inv[k]=(P.inv[k]||0)+cnt;return it.map(k=>`${ITEMS[k].ic||''} ${ITEMS[k].n} ${cnt}개`).join(', ')+' 가방에 넣음';}
+    for(const k in ITEMS)if(!/^st\d/.test(k))P.inv[k]=(P.inv[k]||0)+cnt;return`가방에 모든 아이템 ${cnt}개씩 채움`;}
+  if(bag&&full&&/(방탄|구급|붕대|진통|주사|드링크|생수|샌드위치|산소|수리|연료)/.test(s)){const it=nlItems(s);if(it.length){if(!P.inv)P.inv={};for(const k of it)P.inv[k]=(P.inv[k]||0)+99;return it.map(k=>ITEMS[k].n+' 99개').join(', ')+' 가방에 넣음';}}
+  return _o(raw);};}
 
 requestAnimationFrame(frame);
 })();
