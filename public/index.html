@@ -9977,7 +9977,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261217-092143';
+const NB_BUILD='20261217-101415';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -10715,6 +10715,203 @@ function xpTick(dt){
 {const _rl=regionLabels;regionLabels=function(){const L=_rl();const G=P.gifts||{};const out=L.slice();
   for(const s of xpSites())out.push([G['xp_seen_'+s.k]?XP_NAME[s.k]:'???',s.x,s.z]);return out;};}
 {const _rn=regionName;regionName=function(x,z){for(const s of xpSites())if(Math.hypot(x-s.x,z-s.z)<s.R+20)return XP_NAME[s.k];return _rn(x,z);};}
+
+/* ===== v131: 개발자 콘솔이 '말'을 알아들음 =====
+   - 정해진 명령어 대신 편하게 말해도 됨: "돈 1억 줘", "밤으로 바꾸고 비 오게 해", "경찰 다 없애줘", "군사기지로 보내줘" …
+   - 한 문장에 여러 개도 됨 (그리고 / ~고 / 쉼표)
+   - Claude 버전에서는 못 알아들은 말을 AI(Claude)가 해석해서 실행 (처음 한 번 허용 창이 뜸)
+   - Netlify 버전은 AI 없이 단어·숫자로 최대한 알아들음 */
+
+/* ---------- 숫자 읽기: 1억 5천만, 100만, 3k, 세 개, 열두 시 ---------- */
+const NL_KN={'한':1,'하나':1,'두':2,'둘':2,'세':3,'셋':3,'네':4,'넷':4,'다섯':5,'여섯':6,'일곱':7,'여덟':8,'아홉':9,'열':10,'열한':11,'열하나':11,'열두':12,'열둘':12,'스무':20,'스물':20};
+function nlNum(s){s=String(s).replace(/,/g,'');
+  const BIG={'조':1e12,'억':1e8,'만':1e4},SM={'천':1e3,'백':100,'k':1e3};
+  const seg=s.match(/\d+(?:\.\d+)?\s*(?:(?:조|억|만|천|백|k\b)\s*(?:\d+(?:\.\d+)?)?\s*)*/i);
+  if(seg&&/\d/.test(seg[0])&&/(조|억|만|천|백|\dk\b)/i.test(seg[0])){let tot=0,sec=0;const re=/(\d+(?:\.\d+)?)?\s*(조|억|만|천|백|k\b)?/gi;let m;
+    while((m=re.exec(seg[0]))&&m[0]!==''){const v=m[1]!==undefined?+m[1]:null,u=(m[2]||'').toLowerCase();
+      if(BIG[u]){tot+=(sec+(v===null?(sec?0:1):v))*BIG[u];sec=0;}else if(SM[u])sec+=(v===null?1:v)*SM[u];else if(v!==null)sec+=v;}
+    return tot+sec;}
+  const d=s.match(/-?\d+(?:\.\d+)?/);if(d)return +d[0];
+  const ks=Object.keys(NL_KN).sort((a,b)=>b.length-a.length);for(const k of ks)if(new RegExp('(^|\\s)'+k+'(\\s|$|시|개|단계|번|명|대|살|배)').test(s))return NL_KN[k];
+  return NaN;}
+function nlOff(s){return /(꺼|끄|off|해제|그만|멈추|중지|취소|비활성|빼|없이|풀어|안 ?해|하지 ?마|돌려|원래|되돌)/.test(s);}
+function nlOn(s){return /(켜|on|활성|해 ?줘|되게|모드|시작)/.test(s);}
+function nlSet(flag,s,name,extra){const v=!nlOff(s);DEV[flag]=v;if(extra)extra(v);return name+' '+(v?'켜짐':'꺼짐');}
+function nlHas(s,...ws){return ws.some(w=>s.includes(w));}
+
+/* ---------- 이름 사전 ---------- */
+const NL_CAR=[['sports',['스포츠카','슈퍼카','람보','페라리','포르쉐','레이싱카','빠른 차','sports']],['police',['경찰차','순찰차','폴리스카','police']],['bus',['버스','bus']],['taxi',['택시','taxi']],
+  ['pickup',['픽업','트럭','pickup']],['muscle',['머슬','muscle']],['suv',['suv','에스유브이']],['sedan',['세단','sedan','승용차']],['hatch',['소형차','경차']],['van',['미니밴','van']],['minivan',['미니밴']],
+  ['wagon',['왜건']],['jeep',['지프','jeep']],['coupe',['쿠페']],['limo',['리무진','limo']]];
+const NL_GUN=[['rpg',['로켓','rpg','바주카','런처']],['minigun',['미니건','개틀링']],['sniper',['저격','스나이퍼','sniper']],['shotgun',['샷건','산탄','shotgun']],['smg',['기관단총','smg','우지','uzi']],
+  ['rifle',['돌격소총','라이플','ak','m4','소총','rifle']],['lmg',['경기관총','lmg','기관총']],['carbine',['카빈']],['revolver',['리볼버']],['mpist',['기관권총']],['pistol',['권총','피스톨','pistol']],
+  ['grenade',['수류탄','grenade']],['smokeg',['연막']],['flashg',['섬광']]];
+const NL_LOCK={hospital:['병원'],police:['경찰서'],safe:['은신처','집','안전가옥'],gun:['총포상','총 가게','무기점'],store:['상점','편의점','가게'],repair:['정비소','수리점'],bank:['은행'],jewel:['보석'],
+  dock:['부두','선착장'],hill:['언덕'],port:['항구','포트'],beach:['해변','바닷가','해수욕장'],casino:['카지노'],mtTop:['산 정상','산꼭대기','정상']};
+function nlPlaces(){const L=[];const add=(n,p,w)=>{if(p&&isFinite(p.x)&&isFinite(p.z))L.push({n,p,w:w||[n]});};
+  try{for(const[k,ws]of Object.entries(NL_LOCK))if(LOC[k])add(ws[0],LOC[k](),ws);}catch(e){}
+  try{add('군사기지',MIL_LOC(),['군사기지','군기지','기지','부대','군대']);}catch(e){}
+  try{add('백화점',DEPT_LOC(),['백화점','쇼핑몰','몰']);}catch(e){}
+  try{for(const[n,p]of DEV_SPOTS())add(n,p);}catch(e){}
+  try{for(const[n,p]of DISTRICTS())add(n.replace(/ \(.*\)/,''),p,[n.replace(/ \(.*\)/,''),n]);}catch(e){}
+  try{for(const s of xpSites())add(XP_NAME[s.k],{x:s.x+Math.cos(s.a)*(s.R+14),z:s.z+Math.sin(s.a)*(s.R+14)},s.k==='cave'?['수정 동굴','동굴']:s.k==='ufo'?['ufo 추락','추락','외계','ufo']:['정령의 숲','정령','신비한 나무','숲']);}catch(e){}
+  try{add('산',{x:MTNX+120,z:MTNZ},['산','그로브 마운틴','마운틴']);}catch(e){}
+  return L;}
+function nlFindPlace(s){let best=null;
+  if(/(핀|웨이포인트|마커|찍은 ?곳|표시한 ?곳)/.test(s)&&P.waypoint)return{n:'지도 핀',p:P.waypoint};
+  if(/친구/.test(s)&&typeof MP!=='undefined'&&MP.remotes&&MP.remotes.size){for(const r of MP.remotes.values())if(s.includes(String(r.nm).toLowerCase()))return{n:r.nm,p:{x:r.x+3,z:r.z+3}};
+    const r=[...MP.remotes.values()][0];return{n:r.nm,p:{x:r.x+3,z:r.z+3}};}
+  if(typeof MP!=='undefined'&&MP.remotes)for(const r of MP.remotes.values())if(r.nm&&s.includes(String(r.nm).toLowerCase()))return{n:r.nm,p:{x:r.x+3,z:r.z+3}};
+  for(const pl of nlPlaces())for(const w of pl.w){const k=w.toLowerCase();if(s.includes(k)&&(!best||k.length>best.len))best={n:pl.n,p:pl.p,len:k.length};}
+  return best;}
+
+/* ---------- 한 문장 → 실행 ---------- */
+function nlOne(raw){const s=' '+raw.toLowerCase().replace(/[!?.~]+/g,' ').replace(/\s+/g,' ').trim()+' ';const n=nlNum(s);
+  /* 도움말 */
+  if(/(도움|help|명령어|뭐 ?할 ?수|뭘 ?할 ?수|사용법)/.test(s))return NL_HELP;
+  /* 위치 */
+  if(/(내 ?)?(위치|좌표)( ?알려| ?어디| ?보여| ?$)|어디야|어디 ?있/.test(s)&&!/(이동|가|보내)/.test(s))return`지금 위치: X ${Math.round(P.x)} · Z ${Math.round(P.z)} · 높이 ${Math.round(P.y)} (${(()=>{try{return regionName(P.x,P.z);}catch(e){return'';}})()})`;
+  if(/(저장|세이브|save)/.test(s)){try{saveGame(true);}catch(e){}return'저장했어요.';}
+  if(/몇 ?시|지금 ?시간/.test(s)&&!/(으로|로 ?바|해 ?줘|맞춰)/.test(s))return`지금 ${Math.floor(gameHour)}시 ${Math.floor(gameHour%1*60)}분 · 날씨 ${WEATHERS[weather].n}`;
+  if(/(경찰|수배)/.test(s)&&/(단계|레벨|별|★)/.test(s)&&isFinite(n)){const lv=clamp(n,0,6);DEV.nopol=false;P.wanted=0;if(lv>0){try{addWanted(0,'개발자',lv);}catch(e){}P.wanted=lv;}return'수배 ★'+lv;}
+  /* 무적 · 무한탄약 · 경찰 */
+  if(/(무적|안 ?죽|죽지 ?않|불사|god|무敵|데미지 ?안|피해 ?안)/.test(s))return nlSet('god',s,'무적');
+  if(/(무한|안 ?떨어|끝없|안 ?줄)/.test(s)&&/(탄|총알|ammo|탄창|장전)/.test(s)||/재장전 ?(안|없)|inf ?ammo/.test(s))return nlSet('inf',s,'무한 탄약');
+  /* 적 없애기 (지금 있는 것) */
+  if(/(경찰|군인|특공대|swat|적|쫓아오는|추격)/.test(s)&&/(죽|없애|처리|제거|날려|쓸어|지워|다 ?없|쓰러|박살|사라)/.test(s)&&!/(안 ?오|못 ?오|오지 ?마|안 ?생기|끄|꺼)/.test(s)){
+    let k=0;for(const c of cops){if(c.dead)continue;if(/군인/.test(s)&&!c.mil)continue;c.dead=true;c.deadT=0;c.vx=c.vz=0;c.fallDir=1;k++;}
+    try{if(heli&&!heli.dead&&/(헬기|다|전부|모두|경찰)/.test(s))heli.hp=0;}catch(e){}
+    let kc=0;if(/차/.test(s))for(const c of cars)if(!c.dead&&c!==P.car&&(c.police||c.milTruck)&&Math.hypot(c.x-P.x,c.z-P.z)<200){try{explode(c,false);kc++;}catch(e){}}
+    return`쫓아오던 ${/군인/.test(s)?'군인':'경찰'} ${k}명 쓰러뜨림`+(kc?` · 경찰차 ${kc}대 폭파`:'');}
+  if(/경찰/.test(s)&&/(안 ?오|못 ?오|오지 ?마|끄|꺼|없이|무시|안 ?쫓|안 ?잡|안 ?생기|꺼져)/.test(s)){DEV.nopol=true;P.wanted=0;P.pendingWanted=null;try{forgetPlayer();}catch(e){}return'경찰 안 와요 (수배도 지움)';}
+  if(/경찰/.test(s)&&/(다시 ?(오|켜|나오)|켜|오게|나오게|원래대로)/.test(s)){DEV.nopol=false;return'경찰 다시 켜짐';}
+  if(/(경찰|군인|군대|특공대).*(불러|와|오게|출동|보내)/.test(s)&&!/(경찰차|순찰차)/.test(s)){const lv=/군/.test(s)?5:/특공/.test(s)?4:isFinite(n)?clamp(n,1,6):3;DEV.nopol=false;try{addWanted(0,'개발자 호출',lv);}catch(e){}P.wanted=Math.max(P.wanted,lv);return'수배 ★'+P.wanted+' — 출동!';}
+  /* 사람 · 차 */
+  if(/(사람|행인|시민|npc|주민)/.test(s)&&/(죽|없애|제거|날려|쓰러|다 ?없|사라)/.test(s)){let k=0;for(const p of peds.slice())if(!p.dead&&Math.hypot(p.x-P.x,p.z-P.z)<120){try{killPed(p,0,0,false);k++;}catch(e){}}return`주변 사람 ${k}명 쓰러뜨림`;}
+  if(/(차|자동차|차량)/.test(s)&&/(터뜨|폭발|폭파|날려|부숴|박살|불 ?붙)/.test(s)){let k=0;for(const c of cars.slice())if(!c.dead&&c!==P.car&&Math.hypot(c.x-P.x,c.z-P.z)<(isFinite(n)?n:70)){try{explode(c,false);k++;}catch(e){}}return`주변 차 ${k}대 폭파`;}
+  if(/(차|자동차|타이어|바퀴)/.test(s)&&/(고쳐|수리|새거|멀쩡|기름|연료|주유)/.test(s)||/^ ?(수리|고쳐)/.test(s)){const c=P.car;if(!c)return'차에 탄 상태에서 써주세요.';
+    c.hp=c.maxHp||c.spec&&c.spec.hp||Math.max(c.hp,1000);c.fireT=null;c.dead=false;c.flat=false;if(c.tires)c.tires=c.tires.map?c.tires.map(()=>0):c.tires;c.fuel=100;return'차 수리·주유 완료';}
+  /* 날기 */
+  if(/(날기|비행|날아|나는).*(속도|빠르|느리|배)/.test(s)||/(속도).*(날기|비행)/.test(s)){DEV.fspd=clamp(isFinite(n)?n:(/느리/.test(s)?.5:3),.3,8);return'비행 속도 x'+DEV.fspd;}
+  if(/친구/.test(s)&&/(가|이동|보내|데려|텔포|워프)/.test(s)&&!(typeof MP!=='undefined'&&MP.remotes&&MP.remotes.size))return'지금 같은 방에 친구가 없어요.';
+  /* 장소가 분명하면 이동 먼저 ("날 군사기지로 보내줘") */
+  {const mv=/(이동|가자|가줘|가 ?줘|가고 ?싶|보내|텔포|텔레포트|순간 ?이동|데려|tp|로 ?가|으로 ?가|에 ?가|한테 ?가|에게 ?가|한테로|갈래|가기|워프)/.test(s);const pl=mv?nlFindPlace(s):null;if(pl){devTP(pl.p.x,pl.p.z);return pl.n+'(으)로 이동';}}
+  /* 탈것 소환 (비행기류 먼저) */
+  const spawnV=/(줘|소환|불러|꺼내|만들|가져|내놔|타고 ?싶|생성|뽑|하나|대|spawn)/.test(s);
+  if(/(군용 ?헬|공격 ?헬|아파치|군헬|전투 ?헬)/.test(s))return AIRX.spawnNear('mheli');
+  if(/(전투기|제트|jet|비행기|f-?\d+|파이터)/.test(s))return AIRX.spawnNear('jet');
+  if(/(헬기|헬리콥터|헬리|heli)/.test(s)&&!/(경찰 ?헬기).*(없|죽)/.test(s))return AIRX.spawnNear('heli');
+  if(/(탱크|전차|tank)/.test(s))return AIRX.spawnNear('tank');
+  if(/(날|비행|슈퍼맨|fly|공중 ?부양|하늘을 ?날)/.test(s)&&!/(날씨)/.test(s))return nlSet('fly',s,'맨몸 비행',v=>{if(v){if(P.car)toggleCar();P.vy=0;P.grounded=false;}})+(DEV.fly?' (Space 위 · C 아래 · 이동키)':'');
+  for(const[k,ws]of NL_CAR)if(ws.some(w=>s.includes(w))&&CARSPEC[k]){const cnt=clamp(isFinite(n)&&/(대|개)/.test(s)?n:1,1,8);if(cnt===1)return AIRX.spawnNear(k);
+    const sn=Math.sin(P.h),cs=Math.cos(P.h);for(let i=0;i<cnt;i++){const d=8+i*6.5;const c=spawnCar(P.x+sn*d,P.z+cs*d,P.h+Math.PI/2,k,false);c.locked=false;c.alarm=false;c.fuel=100;}return`${CARSPEC[k].name} ${cnt}대 소환`;}
+  if(/(^| )(차|자동차|탈 ?것)( |$)/.test(s)&&spawnV)return AIRX.spawnNear('sports');
+  /* 무기 */
+  if(/(총|무기|weapon|gun)/.test(s)&&/(다|모두|전부|전체|싹|모든|all)/.test(s)||/모든 ?(총|무기)/.test(s)){devGiveAll();return'모든 총 + 탄약 지급';}
+  {const got=[];for(const[k,ws]of NL_GUN)if(ws.some(w=>s.includes(w))&&GUN[k]&&!got.includes(k)){if(k==='smg'&&got.includes('mpist'))continue;const w=GUN[k];P.owned[k]=true;if(w.mag)P.ammo[k]={mag:w.mag,res:Math.max(999,w.mag*10)};got.push(k);}
+    if(got.length){P.cur=got[0];try{updateGunVis();}catch(e){}return got.map(k=>GUN[k].name).join(', ')+' 지급 ('+GUN[got[0]].name+' 장착)';}}
+  /* 돈 */
+  if(/(돈|현금|달러|\$|머니|money|부자|원 ?줘|만원|억)/.test(s)){
+    if(/(0으로|없애|빼|비워|리셋|초기화|다 ?가져|뺏)/.test(s)&&!isFinite(n)){P.money=0;return'돈 $0';}
+    if(!isFinite(n)&&/(좀|조금|약간|살짝)/.test(s)){P.money=Math.min(MONEY_MAX,P.money+1e6);return'+$1,000,000 → $'+P.money.toLocaleString();}
+    if(/(최대|많이|무한|끝까지|max|잔뜩|엄청|부자|왕창)/.test(s)||!isFinite(n)){P.money=MONEY_MAX;return'돈 $'+P.money.toLocaleString()+' (최대)';}
+    if(/(으로|로) ?(맞춰|만들|해|바꿔|설정)/.test(s)){P.money=clamp(Math.round(n),0,MONEY_MAX);return'돈 $'+P.money.toLocaleString();}
+    if(/(빼|줄여|뺏|깎)/.test(s)){P.money=Math.max(0,P.money-Math.round(n));return'돈 $'+P.money.toLocaleString();}
+    P.money=Math.min(MONEY_MAX,P.money+Math.round(n));return`+$${Math.round(n).toLocaleString()} → $${P.money.toLocaleString()}`;}
+  /* 체력 · 근력 */
+  if(/(근력|근육|스태미나|기력|폐활량|운동|체력 ?최대치)/.test(s)){P.fit=100;P.lung=3;P.stam=maxStam();return'근력·스태미나·폐활량 최대';}
+  if(/(체력|회복|피 ?(채|가득|좀)|힐|heal|살려|방탄|아머|armor|hp|치료|다쳤)/.test(s)){if(state==='dead'){try{respawn();}catch(e){}}P.hp=100;P.armor=100;return'체력·방탄 가득';}
+  /* 수배 */
+  if(/(수배|별|wanted|현상)/.test(s)){
+    if(/(없|지워|풀|해제|삭제|꺼|취소|초기화|빼|0)/.test(s)&&!(isFinite(n)&&n>0)){P.wanted=0;P.pendingWanted=null;try{forgetPlayer();}catch(e){}return'수배 해제';}
+    const lv=/(최대|최고|만땅|max)/.test(s)?6:clamp(isFinite(n)?n:(/(올려|높여)/.test(s)?P.wanted+1:3),0,6);const np=DEV.nopol;DEV.nopol=false;P.wanted=0;try{if(lv>0)addWanted(0,'개발자',lv);}catch(e){}if(P.wanted<lv)P.wanted=lv;DEV.nopol=np;return'수배 ★'+lv;}
+  /* 시간 */
+  if(/(시간|[0-9]+ ?시|아침|오전|오후|낮|정오|점심|저녁|밤|새벽|자정|해 ?질|해 ?뜰|일몰|일출|노을|석양)/.test(s)&&!/(시간 ?(멈|정지|흐르))/.test(s)&&!/(밤하늘 ?ufo|ufo)/.test(s)){
+    let h=NaN;const m=s.match(/(\d{1,2})\s*시/);const kn=s.match(/(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열한|열두|열)\s*시/);
+    if(m)h=+m[1];else if(kn)h=NL_KN[kn[1]];else if(/시간/.test(s)&&isFinite(n))h=n;
+    if(isFinite(h)){if(/(밤|자정|새벽)/.test(s)&&h===12)h=0;else if(/(오후|저녁|밤)/.test(s)&&h<12)h+=12;if(/(새벽|오전|아침)/.test(s)&&h===12)h=0;}
+    else if(/자정/.test(s))h=0;else if(/새벽/.test(s))h=4;else if(/(해 ?뜰|일출)/.test(s))h=6.2;else if(/아침/.test(s))h=7.5;else if(/오전/.test(s))h=10;
+    else if(/(정오|점심|낮)/.test(s))h=12.5;else if(/오후/.test(s))h=15;else if(/(노을|석양|일몰|해 ?질)/.test(s))h=18.8;else if(/저녁/.test(s))h=19.5;else if(/밤/.test(s))h=22;
+    if(isFinite(h)){DEV_TOUCH=performance.now();DEV.freezeH=null;gameHour=((h%24)+24)%24;return'시간 '+Math.floor(gameHour)+'시'+(gameHour%1?(' '+Math.round(gameHour%1*60)+'분'):'');}}
+  if(/시간/.test(s)&&/(멈|정지|고정|안 ?흐르)/.test(s)){DEV.freezeH=gameHour;return'시간 멈춤 ('+Math.floor(gameHour)+'시) · "시간 다시 흐르게"로 풀기';}
+  if(/시간/.test(s)&&/(다시|흐르|풀)/.test(s)){DEV.freezeH=null;return'시간 다시 흐름';}
+  /* 날씨 */
+  {let w=null;if(/(가랑비|이슬비|보슬비)/.test(s))w='drizzle';else if(/(폭풍|천둥|번개|뇌우|태풍|폭우)/.test(s))w='storm';else if(/(옅은 ?안개|연무|미세먼지|뿌옇)/.test(s))w='haze';
+    else if(/안개/.test(s))w='fog';else if(/(흐리|흐림|구름)/.test(s))w='cloudy';else if(/(맑|화창|해 ?나|햇빛|쨍|좋은 ?날씨)/.test(s))w='clear';else if(/( 비 | 비가| 비 ?오| 비 ?와| 비오| 비와| 비 ?내|비 ?내리|rain)/.test(s))w='rain';
+    if(w){DEV_TOUCH=performance.now();weather=nextWeather=w;weatherT=900;const W_=WEATHERS[w];Object.assign(W,{cloud:W_.cloud,rain:W_.rain,fog:W_.fog,storm:W_.storm});return'날씨 '+W_.n;}
+    if(/날씨/.test(s))return'날씨 종류: '+Object.values(WEATHERS).map(v=>v.n).join(', ');}
+  /* 모선 보기 */
+  if(/(ufo|유에프오|외계인|모선)/.test(s)&&/(보여|불러|보고|오게|소환|띄워|나와)/.test(s)){DEV_TOUCH=performance.now();gameHour=22;const T=mtnTop();devTP(T.x+230,T.z+230);return'밤 22시 + 산으로 이동 — 하늘을 보세요 🛸 (녹색 광선에 들어가면 납치!)';}
+  /* 기지 */
+  if(/기지/.test(s)&&/(털|무력|경비|조용|뚫|쉽게|막지)/.test(s)){try{MIL.pacify();}catch(e){}return'군사기지 경비 무력화';}
+  /* 이동 */
+  {const pl=nlFindPlace(s);const mv=/(이동|가자|가줘|가 ?줘|가고 ?싶|보내|텔포|텔레포트|순간 ?이동|데려|tp|로 ?가|으로 ?가|에 ?가|한테 ?가|에게 ?가|한테로|갈래|가기|워프)/.test(s);
+    const xy=s.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
+    if(mv&&xy&&!pl){devTP(+xy[1],+xy[2]);return`(${xy[1]}, ${xy[2]})로 이동`;}
+    if(pl&&(mv||s.trim().length<=pl.n.length+3)){devTP(pl.p.x,pl.p.z);return pl.n+'(으)로 이동';}
+    if(/(위로|하늘|공중)/.test(s)&&(mv||/(올려|띄워|날려 ?보내)/.test(s))){P.y+=isFinite(n)?n:150;P.vy=0;if(!DEV.fly)try{skyStart(1,0,0,'🪂 하늘로! Space로 낙하산');}catch(e){}return'하늘로 '+(isFinite(n)?n:150)+'m';}}
+  /* 전부 */
+  if(/^ (전부|다 ?줘|올인|all|치트 ?다|모든 ?것|풀 ?세트|다 ?켜) $/.test(s)||/(전부|모든 ?거|다) ?(줘|켜)/.test(s)){devGiveAll();P.money=MONEY_MAX;P.hp=100;P.armor=100;DEV.god=true;DEV.inf=true;return'총+돈+체력+무적+무한탄약';}
+  return null;}
+
+/* 문장 나누기: "그리고", 쉼표, "~하고/켜고/주고 …" */
+const NL_STEM='켜|꺼|끄|주|해주|해|하|없애|불러|바꾸|만들|소환하|이동하|가|채우|지우|풀|올리|내리|죽이|터뜨리|날리|멈추|고치|살리|보내|꺼내|맞추';
+function nlSplit(t){return String(t).replace(/(\d)\s*,\s*(-?\d)/g,'$1 $2').replace(new RegExp('('+NL_STEM+')고\\s+','g'),'$1\u0001').split(/\u0001|\s*(?:그리고|그 ?다음에?|다음에|그런 ?다음|그러고 ?나서|,|，|;|\n|\+| 및 )\s*/).map(x=>x.trim()).filter(Boolean);}
+
+/* ---------- AI 해석 (Claude 버전만) ---------- */
+const NL_AI={p:null,ok:null};
+function nlAI(){if(NL_AI.p)return NL_AI.p;NL_AI.p=(async()=>{try{if(!window.claude||!window.claude.use)return null;return await window.claude.use('sample');}catch(e){return null;}})();return NL_AI.p;}
+const NL_API=()=>`게임: 마이애미 배경 GTA풍 오픈월드 (Three.js). 좌표 X·Z(미터), 높이 Y. 플레이어 P {x,y,z,h(방향),hp(0~100),armor,money,wanted(0~6),car(타고 있는 차 또는 null),cur(현재 총),owned{총:true},ammo{총:{mag,res}},fit,stam}.
+배열: cops(경찰·군인 {x,z,dead,mil,swat,hp}), peds(행인 {x,z,dead}), cars(차 {x,z,h,v,hp,dead,police,kind,spec,fuel}), tanks, AIRS(비행기·헬기).
+함수: spawnCar(x,z,방향,종류,false) 종류=${Object.keys(CARSPEC).join('/')} · AIRX.spawnNear('jet'|'heli'|'mheli'|'tank'|차종류) · explode(car,false) · explodeAt(x,y,z,반경,true)
+ killPed(ped,0,0,false) · makeCop(x,z,null,1) · addWanted(단계증가,'이유',최소단계) · devTP(x,z) 순간이동 · groundY(x,z) 땅높이 · notify('글',초) · hurt(n) · saveGame(true) · devGiveAll() · respawn()
+변수: gameHour(0~24) · weather(${Object.keys(WEATHERS).join('/')}) · DEV {god,inf,nopol,fly,fspd} · MONEY_MAX · GUN 키 ${Object.keys(GUN).join('/')} · LOC.${Object.keys(LOC).join('() / LOC.')}() 위치함수 · MIL_LOC() 군사기지 · MTNX,MTNZ 산 중심 · mtnTop() 산 정상 · state('play'일 때 게임 중)`;
+const NL_CMDS=()=>`이미 있는 '짧은 명령'(우선 사용): 무적 켜/꺼 · 무한탄약 켜/꺼 · 경찰 안 오게/다시 오게 · 경찰 다 없애 · 날기 켜/꺼 · 날기 속도 N · 돈 N(더하기) / 돈 N으로 맞춰 / 돈 최대 · 체력 회복 · 근력 최대 · 모든 총 · <총이름> 줘 · 수배 N / 수배 해제 · 시간 N시 / 밤 / 아침 · 시간 멈춰 · 날씨 <맑음/흐림/비/뇌우/안개/가랑비/옅은 안개> · 전투기/헬기/군용헬기/탱크/<차이름> 소환 · <장소>로 이동 / X Z로 이동 · 주변 차 폭파 · 주변 사람 없애 · 차 수리 · 기지 털기 · 저장 · UFO 보여줘
+장소: ${(()=>{try{return nlPlaces().map(p=>p.n).filter((v,i,a)=>a.indexOf(v)===i).join(', ');}catch(e){return'';}})()}`;
+async function nlAsk(text){const sample=await nlAI();if(!sample)return null;
+  const prompt=`너는 게임 '네온 베이'의 개발자 콘솔 도우미야. 제작자가 한 말을 게임에서 실행할 수 있게 바꿔.
+${NL_API()}
+${NL_CMDS()}
+규칙: 가능한 한 '짧은 명령'으로 바꾸고, 짧은 명령으로 안 되는 것만 js(자바스크립트 한 덩어리, 위 함수·변수만 사용, 반복은 1000번 이하, 네트워크·저장소·DOM 삭제 금지)로 써. js는 마지막 줄에 결과 문장을 return 해.
+게임 안에서 할 수 없는 일이면 cmds와 js를 비우고 say에 이유를 짧게 써.
+현재 상태: 위치 (${Math.round(P.x)},${Math.round(P.z)}) · 돈 ${P.money} · 체력 ${Math.round(P.hp)} · 수배 ${P.wanted} · 차 ${P.car?P.car.kind:'없음'} · 시간 ${gameHour.toFixed(1)}시
+반드시 JSON 하나만 출력: {"say":"한국어 한 줄","cmds":["짧은 명령",...],"js":""}
+제작자의 말: ${text}`;
+  const r=await sample(prompt);let t=(r&&r.text)||'';const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)return{say:t.slice(0,200)};
+  try{return JSON.parse(t.slice(a,b+1));}catch(e){return{say:'AI 답을 이해하지 못했어요.'};}}
+function nlEval(code){/* 이 게임 안 변수들을 그대로 쓰도록 여기서 실행 */return eval('(()=>{'+code+'\n})()');}
+
+/* ---------- 콘솔 실행 ---------- */
+const NL_HELP=`편하게 말하면 돼요 (여러 개는 "그리고"나 쉼표로)
+예) 돈 1억 줘 · 무적 켜고 총 다 줘 · 밤으로 바꾸고 비 오게 해 · 경찰 다 없애줘 · 경찰 안 오게 해
+    군사기지로 보내줘 · 동굴로 이동 · 친구한테 가기 · 스포츠카 3대 · 로켓 런처 줘 · 수배 5
+    주변 차 다 터뜨려 · 차 고쳐줘 · 시간 멈춰 · 날아다니게 해줘 · UFO 보여줘 · 내 위치
+${typeof window!=='undefined'&&window.claude?'못 알아들은 말은 AI가 해석해서 실행해요.':'(Netlify 버전은 AI 없이 단어로 알아들어요)'}`;
+function nlRunLocal(text){const parts=nlSplit(text),out=[],miss=[];
+  for(const p of parts){let r=null;try{r=nlOne(p);}catch(e){r='오류: '+(e&&e.message||e);}
+    if(r===null){/* 옛날 명령어 방식도 그대로 */const a=p.replace(/^\//,'').trim().split(/\s+/);let o=null;try{o=_devExec131(a[0].toLowerCase(),a.slice(1).join(' '),a);}catch(e){}
+      if(o&&!/^알 수 없는 명령/.test(o)&&(a.length===1||/^-?\d/.test(a[1])||/^(이동|tp|날씨|weather|차|car)$/.test(a[0].toLowerCase())))r=o;}
+    if(r===null)miss.push(p);else out.push('✔ '+r);}
+  return{out,miss};}
+const _devExec131=devExec;
+devRun=function(raw){const s=(raw||'').trim();if(!s)return;
+  (async()=>{if(!(await devCheck())){DEV.owner=false;devClose();notify('개발자 기능은 제작자 계정만 쓸 수 있어요.',2);return;}
+    DEV_TOUCH=performance.now();
+    const{out,miss}=nlRunLocal(s);
+    if(!miss.length){devSay(out.join('\n'));return;}
+    const sample=await nlAI();
+    if(!sample){devSay(out.concat(miss.map(m=>'❓ "'+m+'" — 무슨 뜻인지 모르겠어요. 「도움말」에 예시가 있어요.')).join('\n'));return;}
+    devSay(out.concat(['🤖 "'+miss.join(', ')+'" 생각 중…']).join('\n'));
+    let res=null;try{res=await nlAsk(miss.join(' 그리고 '));}catch(e){res={say:'AI를 쓸 수 없어요 ('+((e&&e.code)||'오류')+')'};}
+    const o2=[];if(res&&res.say)o2.push('🤖 '+String(res.say).slice(0,200));
+    if(res&&Array.isArray(res.cmds))for(const c of res.cmds.slice(0,8)){if(typeof c!=='string')continue;const r=nlRunLocal(c);o2.push(...r.out);for(const m of r.miss)o2.push('❓ '+m);}
+    if(res&&typeof res.js==='string'&&res.js.trim()){DEV_TOUCH=performance.now();try{const v=nlEval(res.js);o2.push('✔ '+(v===undefined?'실행함':String(v).slice(0,200)));}catch(e){o2.push('⚠️ 실행 오류: '+(e&&e.message||e));}
+      o2.push('  (코드) '+res.js.replace(/\s+/g,' ').slice(0,240));}
+    devSay(out.concat(o2).join('\n'));})();};
+/* 시간 멈춤 (혼자 할 때만) */
+{const _e=updateEnv;updateEnv=function(dt){const r=_e(dt);if(DEV.freezeH!=null&&!(typeof WS!=='undefined'&&WS.on))gameHour=DEV.freezeH;return r;};}
+/* 콘솔 안내 문구 */
+try{const hd=devCon.querySelector('div');if(hd)hd.innerHTML='🛠 개발자 콘솔 <span style="opacity:.6;font-weight:400">(하고 싶은 걸 그냥 말하세요 · Enter 실행 · Esc 닫기 · 「도움말」)</span>';devIn.placeholder='예: 돈 1억 주고 밤으로 바꿔줘';}catch(e){}
 
 requestAnimationFrame(frame);
 })();
