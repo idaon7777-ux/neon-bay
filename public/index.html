@@ -9977,7 +9977,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261217-130834';
+const NB_BUILD='20261217-131919';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -11206,22 +11206,28 @@ function cvAABB(p){if(p.k==='sg'){const r=p.r*1.1+1.5;return[Math.min(p.ax,p.bx)
   return[p.x-p.rx-1.5,p.f-1.5,p.z-p.rz-1.5,p.x+p.rx+1.5,p.f+p.h+1.5,p.z+p.rz+1.5];}
 function cvField(x,y,z,B){const a=B.get(Math.floor(x/16)*100003+Math.floor(z/16));if(!a)return 9;let d=9,f=-1e9;for(const p of a){const r=cvPieceSDF(p,x,y,z);if(r[0]<d+1.2){if(r[0]<d)f=r[1];d=smin(d,r[0],1.2);}}
   const w=clamp((y-f-.6)/1.6,0,1);return d+(cvNoise(x,y,z)*1.1+(vnoise(x*.55+y*.3,z*.55)-.5)*.5)*w;}
-function*cvSurfaceGen(){const C=1.1,B=cvBucket(),V=new Map(),key=(i,j,k)=>((i+30000)*4096+(j+1024))*60000+(k+30000);
-  const val=(i,j,k)=>{const q=key(i,j,k);let v=V.get(q);if(v===undefined){v=cvField(i*C,j*C,k*C,B);V.set(q,v);}return v;};
-  const cells=new Set();for(const p of CAVE.P){yield 0;const b=cvAABB(p);for(let i=Math.floor(b[0]/C);i<=Math.ceil(b[3]/C);i++)for(let j=Math.floor(b[1]/C);j<=Math.ceil(b[4]/C);j++)for(let k=Math.floor(b[2]/C);k<=Math.ceil(b[5]/C);k++)cells.add(key(i,j,k));}
-  const dec=q=>{const k=q%60000-30000,r=Math.floor(q/60000),j=r%4096-1024,i=Math.floor(r/4096)-30000;return[i,j,k];};
-  const pos=[],nor=[],col=[],vid=new Map(),idx=[];
+function*cvSurfaceGen(){const C=1.25,B=cvBucket();const pos=[],nor=[],col=[],idx=[];
   const E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]],O=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]];
-  let cnt=0;for(const q of cells){if(++cnt%3000===0)yield 0;const[i,j,k]=dec(q);const v=O.map(o=>val(i+o[0],j+o[1],k+o[2]));let neg=0;for(const a of v)if(a<0)neg++;if(neg===0||neg===8)continue;
-    let sx=0,sy=0,sz=0,n=0;for(const[a,b]of E){if((v[a]<0)===(v[b]<0))continue;const t=v[a]/(v[a]-v[b]);sx+=O[a][0]+(O[b][0]-O[a][0])*t;sy+=O[a][1]+(O[b][1]-O[a][1])*t;sz+=O[a][2]+(O[b][2]-O[a][2])*t;n++;}
-    const x=(i+sx/n)*C,y=(j+sy/n)*C,z=(k+sz/n)*C;vid.set(q,pos.length/3);pos.push(x,y,z);
-    const gx=(v[1]+v[3]+v[5]+v[7])-(v[0]+v[2]+v[4]+v[6]),gy=(v[2]+v[3]+v[6]+v[7])-(v[0]+v[1]+v[4]+v[5]),gz=(v[4]+v[5]+v[6]+v[7])-(v[0]+v[1]+v[2]+v[3]),gl=Math.hypot(gx,gy,gz)||1;
-    const nx=-gx/gl,ny=-gy/gl,nz=-gz/gl;nor.push(nx,ny,nz);
-    const fl=ny>.62,band=vnoise(y*.9,x*.02+z*.02),c=fl?CV_FLOOR:(band<.33?CV_COL[0]:band<.66?CV_COL[1]:CV_COL[2]),k2=(fl?.95:.82)+vnoise(x*.5,z*.5+y*.3)*.3;col.push(c[0]*k2,c[1]*k2,c[2]*k2);}
-  cnt=0;for(const q of cells){if(++cnt%6000===0)yield 0;const[i,j,k]=dec(q);const v0=val(i,j,k);
-    for(let a=0;a<3;a++){const o=[0,0,0];o[a]=1;const v1=val(i+o[0],j+o[1],k+o[2]);if((v0<0)===(v1<0))continue;
-      const b=(a+1)%3,c=(a+2)%3,cs=[];for(const[db,dc]of[[0,0],[-1,0],[-1,-1],[0,-1]]){const d=[i,j,k];d[b]+=db;d[c]+=dc;const id=vid.get(key(d[0],d[1],d[2]));if(id===undefined){cs.length=0;break;}cs.push(id);}
-      if(cs.length<4)continue;if(v0<0)idx.push(cs[0],cs[1],cs[2],cs[0],cs[2],cs[3]);else idx.push(cs[0],cs[2],cs[1],cs[0],cs[3],cs[2]);}}
+  /* 동굴망(돌산 동굴 / 폐광)마다 작은 숫자 배열 하나씩 — 메모리 적게 */
+  for(const bb of CAVE.bbs){const PS=CAVE.P.filter(p=>{const b=cvAABB(p),cx=(b[0]+b[3])/2,cz=(b[2]+b[5])/2;return cx>bb.x0&&cx<bb.x1&&cz>bb.z0&&cz<bb.z1;});if(!PS.length)continue;
+    let y0=1e9,y1=-1e9,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of PS){const b=cvAABB(p);x0=Math.min(x0,b[0]);y0=Math.min(y0,b[1]);z0=Math.min(z0,b[2]);x1=Math.max(x1,b[3]);y1=Math.max(y1,b[4]);z1=Math.max(z1,b[5]);}
+    const I0=Math.floor(x0/C)-1,J0=Math.floor(y0/C)-1,K0=Math.floor(z0/C)-1,NI=Math.ceil(x1/C)-I0+2,NJ=Math.ceil(y1/C)-J0+2,NK=Math.ceil(z1/C)-K0+2,N=NI*NJ*NK;
+    if(N>6e6)continue;
+    const V=new Float32Array(N).fill(NaN),M=new Uint8Array(N),VID=new Int32Array(N).fill(-1),at=(i,j,k)=>((i-I0)*NJ+(j-J0))*NK+(k-K0);
+    const val=(i,j,k)=>{const q=at(i,j,k);let v=V[q];if(v!==v){v=cvField(i*C,j*C,k*C,B);V[q]=v;}return v;};
+    const cells=[];for(const p of PS){yield 0;const b=cvAABB(p);for(let i=Math.floor(b[0]/C);i<=Math.ceil(b[3]/C);i++)for(let j=Math.floor(b[1]/C);j<=Math.ceil(b[4]/C);j++)for(let k=Math.floor(b[2]/C);k<=Math.ceil(b[5]/C);k++){
+      if(i<=I0||j<=J0||k<=K0||i>=I0+NI-1||j>=J0+NJ-1||k>=K0+NK-1)continue;const q=at(i,j,k);if(M[q])continue;M[q]=1;cells.push(q);}}
+    const dec=q=>{const k=q%NK,r=(q-k)/NK,j=r%NJ,i=(r-j)/NJ;return[i+I0,j+J0,k+K0];};
+    let cnt=0;for(const q of cells){if(++cnt%3000===0)yield 0;const[i,j,k]=dec(q);const v=O.map(o=>val(i+o[0],j+o[1],k+o[2]));let neg=0;for(const a of v)if(a<0)neg++;if(neg===0||neg===8)continue;
+      let sx=0,sy=0,sz=0,n=0;for(const[a,b]of E){if((v[a]<0)===(v[b]<0))continue;const t=v[a]/(v[a]-v[b]);sx+=O[a][0]+(O[b][0]-O[a][0])*t;sy+=O[a][1]+(O[b][1]-O[a][1])*t;sz+=O[a][2]+(O[b][2]-O[a][2])*t;n++;}
+      const x=(i+sx/n)*C,y=(j+sy/n)*C,z=(k+sz/n)*C;VID[q]=pos.length/3;pos.push(x,y,z);
+      const gx=(v[1]+v[3]+v[5]+v[7])-(v[0]+v[2]+v[4]+v[6]),gy=(v[2]+v[3]+v[6]+v[7])-(v[0]+v[1]+v[4]+v[5]),gz=(v[4]+v[5]+v[6]+v[7])-(v[0]+v[1]+v[2]+v[3]),gl=Math.hypot(gx,gy,gz)||1;
+      const nx=-gx/gl,ny=-gy/gl,nz=-gz/gl;nor.push(nx,ny,nz);
+      const fl=ny>.62,band=vnoise(y*.9,x*.02+z*.02),c=fl?CV_FLOOR:(band<.33?CV_COL[0]:band<.66?CV_COL[1]:CV_COL[2]),k2=(fl?.95:.82)+vnoise(x*.5,z*.5+y*.3)*.3;col.push(c[0]*k2,c[1]*k2,c[2]*k2);}
+    cnt=0;for(const q of cells){if(++cnt%6000===0)yield 0;const[i,j,k]=dec(q);const v0=val(i,j,k);
+      for(let a=0;a<3;a++){const o=[0,0,0];o[a]=1;const v1=val(i+o[0],j+o[1],k+o[2]);if((v0<0)===(v1<0))continue;
+        const b=(a+1)%3,c=(a+2)%3,cs=[];for(const[db,dc]of[[0,0],[-1,0],[-1,-1],[0,-1]]){const d=[i,j,k];d[b]+=db;d[c]+=dc;const id=VID[at(d[0],d[1],d[2])];if(id<0){cs.length=0;break;}cs.push(id);}
+        if(cs.length<4)continue;if(v0<0)idx.push(cs[0],cs[1],cs[2],cs[0],cs[2],cs[3]);else idx.push(cs[0],cs[2],cs[1],cs[0],cs[3],cs[2]);}}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(nor),3));
   g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(col),3));g.setIndex(idx);CAVE.meshInfo=[pos.length/3,idx.length/3];return g;}
 /* 조금씩 나눠 만들기 (멈칫거림 방지). 급하면 한 번에 끝냄 */
