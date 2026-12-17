@@ -9977,7 +9977,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261217-110440';
+const NB_BUILD='20261217-130009';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -10391,11 +10391,12 @@ function npcPuppets(r,s,dt){
   if(want)for(const[nid,d]of want){const t=d[0]|0;let n=r.npm.get(nid);
     if(!n){n={t,nid,x:d[1],z:d[2],yaw:d[3],y:d[4]||0,ph:0,dead:0};
       if(t===7){const a=buildAir('heli');a.kind='heli';a.spec=AIR_SPEC.heli;a.rot=1;a.rotA=0;a.g.rotation.order='YXZ';scene.add(a.g);n.a=a;n.g=a.g;}
-      else if(t>=5)n.g=puppetCar('police',t===6?'#4d5a2b':'#f2f3f5');else n.hm=makeHuman(NPC_LOOK[t]||NPC_LOOK[0]);
+      else if(t>=8&&t<=11&&typeof aniMesh==='function'){n.g=aniMesh(NPC_ANI[t-8]);n.ani=1;}else if(t>=5)n.g=puppetCar(t===12?'sedan':'police',t===6?'#4d5a2b':'#f2f3f5');else n.hm=makeHuman(NPC_LOOK[t]||NPC_LOOK[0]);
       r.npm.set(nid,n);}
     const ox=n.x,oz=n.z;n.dead=d[6]|0;n.x=d[1];n.z=d[2];n.yaw=d[3];if(t===7)n.y=d[4]||60;
     const sp=Math.min(14,Math.hypot(n.x-ox,n.z-oz)/Math.max(dt,.001));n.sp=(n.sp||0)+(sp-(n.sp||0))*Math.min(1,dt*6);
     if(n.a){const a=n.a;a.x=n.x;a.y=n.y;a.z=n.z;a.yaw=n.yaw;a.pitch=n.dead?.5:0;a.roll=n.dead?.6:0;a.rot=n.dead?.3:1;try{airPose(a);}catch(e){}}
+    else if(n.ani){n.g.position.set(n.x,groundY(n.x,n.z),n.z);n.g.rotation.y=n.yaw;n.ph+=dt*Math.min(14,n.sp*2);const L=n.g.userData.legs||[];L.forEach((l,i)=>{l.rotation.x=n.dead?0:Math.sin(n.ph+(i%2?Math.PI:0))*Math.min(.7,n.sp*.12);});if(n.dead)n.g.rotation.z=Math.PI/2;}
     else if(n.g){n.g.position.set(n.x,groundY(n.x,n.z),n.z);n.g.rotation.y=n.yaw;if(n.dead&&!n.burnt){n.burnt=true;n.g.traverse(m=>{if(m.material&&m.material!==matTrim)m.material=matBurnt;});}}
     else{const y=groundY(n.x,n.z),g=n.hm.g;
       if(n.dead){g.position.set(n.x,y+.15,n.z);g.rotation.y=n.yaw;g.rotation.x+=(-Math.PI/2-g.rotation.x)*Math.min(1,dt*6);}
@@ -11433,6 +11434,56 @@ const MINEW={on:false};
 {const _xa=xpAct;xpAct=function(t){if(t==='xp_mdiary'){notify(pick(['광부의 일기: "갱도 끝 금맥이 아직 반짝인다. 매일 조금씩만 캐자."','광부의 일기: "산 반대편 돌산 밑에도 굴이 있다더군. 거긴 수정이 빛난다지."','광부의 일기: "밤에 산 위로 녹색 빛이 떠다닌다. 다들 무서워서 내려가 버렸다…"']),4.5);return true;}return _xa(t);};}
 {const _rn=regionName;regionName=function(x,z){if(!CAVE.in&&MINEW.on&&MINEW.f&&Math.hypot(x-MINEW.f.x,z-MINEW.f.z)<40)return'옛 폐광 입구';return _rn(x,z);};}
 {const _np=nlPlaces;nlPlaces=function(){const L=_np();if(MINEW.on){const f=MINEW.f,[ux,uz]=MINEW.u;L.push({n:'옛 폐광',p:{x:f.x-ux*6,z:f.z-uz*6},w:['폐광','폐광산']});}return L;};}
+
+/* ===== v137: 친구를 쫓는 NPC 전부 보이게 · 킬 로그 자리에서 바로 채팅 ===== */
+const NPC_ANI=['deer','rabbit','boar','bear'];
+/* 보내는 쪽: 가까운 순서로 더 많이, 차에 탄 경찰은 차로만, 세워 둔 경찰차·군용트럭도 포함, 덤비는 동물도 */
+function npcList(){const L=[],r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,d=o=>Math.hypot(o.x-P.x,o.z-P.z),fin=v=>typeof v==='number'&&isFinite(v);
+  const cs=cops.filter(c=>(!c.dead||(c.deadT||0)<8)&&!c.idle&&!(c.h&&c.h.g&&c.h.g.visible===false)&&fin(c.x)&&fin(c.z)&&d(c)<260).sort((a,b)=>d(a)-d(b)).slice(0,16);
+  for(const c of cs){if(!c.nid)c.nid=++NID;L.push([c.mil?2:c.swat?1:c.gang?4:0,r1(c.x),r1(c.z),r2(c.h&&c.h.g?c.h.g.rotation.y:0),0,c.nid,c.dead?1:0]);}
+  const ks=cars.filter(c=>c!==P.car&&!(P.ride&&P.ride.c===c)&&(c.chase||c.milTruck||c.police)&&fin(c.x)&&fin(c.z)&&d(c)<280).sort((a,b)=>d(a)-d(b)).slice(0,10);
+  for(const c of ks){if(!c.nid)c.nid=++NID;L.push([c.milTruck?6:5,r1(c.x),r1(c.z),r2(c.h),0,c.nid,c.dead?1:0]);}
+  try{if(heli&&heli.g&&!heli.gone)L.push([7,r1(heli.g.position.x),r1(heli.g.position.z),r2(heli.g.rotation.y),r1(heli.g.position.y),-1,heli.dead?1:0]);}catch(e){}
+  try{if(typeof ANIMALS!=='undefined')for(const a of ANIMALS.filter(a=>(a.angry||a.state==='charge'||a.state==='flee'||d(a)<60)&&d(a)<120).slice(0,6)){if(!a.nid)a.nid=++NID;const k=NPC_ANI.indexOf(a.kind);if(k<0)continue;L.push([8+k,r1(a.x),r1(a.z),r2(a.h||0),0,a.nid,a.dead?1:0]);}}catch(e){}
+  return L.length?L:0;}
+
+/* ---------- 채팅 ---------- */
+const CHAT={on:false,ref:null,q:null,t0:0,box:null,inp:null,btn:null};
+{const st=document.createElement('style');st.textContent=`
+#chatBar{position:fixed;z-index:61;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 160px);width:min(320px,70vw);display:none;gap:6px}
+#chatBar input{flex:1;min-width:0;font:700 15px "Noto Sans KR",system-ui,sans-serif;padding:9px 11px;border-radius:10px;border:1px solid #7fd8ff;background:#0b0e14ee;color:#fff;outline:none}
+#chatBar button{font:800 14px "Noto Sans KR",sans-serif;border:0;border-radius:10px;padding:0 12px;background:#1a73e8;color:#fff}
+#chatBtn{position:fixed;z-index:61;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 160px);display:none;font:800 14px "Noto Sans KR",sans-serif;border:1px solid #ffffff66;border-radius:10px;padding:7px 11px;background:#0b0e14cc;color:#fff}
+#mpLog div.chat{background:#0b2a44cc}#mpLog div.me{background:#1a3a1acc}
+body.nbModal #chatBtn,body.nbModal #chatBar{display:none!important}`;document.head.appendChild(st);}
+const chatBar=document.createElement('div');chatBar.id='chatBar';chatBar.innerHTML='<input maxlength="100" placeholder="친구들에게 할 말 (Enter 보내기 · Esc 닫기)"><button>보내기</button>';document.body.appendChild(chatBar);
+const chatInp=chatBar.querySelector('input'),chatSend=chatBar.querySelector('button');
+const chatBtn=document.createElement('button');chatBtn.id='chatBtn';chatBtn.textContent='💬 채팅';document.body.appendChild(chatBtn);
+function chatOpen(){if(!MPF.ref){notify('방에 들어가야 채팅할 수 있어요.',1.6);return;}chatBar.style.display='flex';chatBtn.style.display='none';try{chatInp.focus();}catch(e){}CHAT.open=true;try{for(const k in keys)keys[k]=false;}catch(e){}}
+function chatClose(){chatBar.style.display='none';CHAT.open=false;try{chatInp.blur();}catch(e){}}
+function chatPost(){const t=chatInp.value.replace(/\s+/g,' ').trim().slice(0,100);chatInp.value='';if(!t){chatClose();return;}if(!MPF.ref){chatClose();return;}
+  MPF.ref.child('c').push({u:MPF.uid,n:String(MP.nick||'나').slice(0,12),m:t,t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>notify('메시지를 못 보냈어요.',1.5));
+  chatShow(MP.nick+' (나)',t,true);chatClose();}
+function chatShow(from,text,me){const d=document.createElement('div'),b=document.createElement('b');d.className=me?'chat me':'chat';b.textContent=from+': ';d.appendChild(b);d.appendChild(document.createTextNode(text));mpLog.appendChild(d);
+  while(mpLog.children.length>8)mpLog.firstChild.remove();setTimeout(()=>d.remove(),20000);if(!me)try{tone(880,1100,.08,.05);}catch(e){}}
+chatInp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();chatPost();}else if(e.key==='Escape'){e.preventDefault();chatClose();}});
+chatInp.addEventListener('keyup',e=>e.stopPropagation());
+chatSend.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();chatPost();});
+chatBtn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();chatOpen();});
+/* Enter = 채팅 (방에 있을 때). 개발자 콘솔은 / 키 */
+addEventListener('keydown',e=>{if(CHAT.open||!MPF.ref||state!=='play')return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+  if((e.code==='Enter'||e.code==='NumpadEnter')&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();chatOpen();}},true);
+function chatAttach(){if(CHAT.ref===MPF.ref)return;chatDetach();if(!MPF.ref)return;CHAT.ref=MPF.ref;CHAT.t0=Date.now()+(MPF.offset||0)-4000;
+  CHAT.q=MPF.ref.child('c').limitToLast(20);CHAT.q.on('child_added',s=>{const v=s.val()||{};if(CHAT.ref!==MPF.ref)return;if(typeof v.t==='number'&&v.t<CHAT.t0)return;if(v.u===MPF.uid)return;
+    if(typeof v.m!=='string'||!v.m)return;chatShow(String(v.n||'친구').slice(0,12),v.m.slice(0,100),false);});}
+function chatDetach(){try{if(CHAT.q)CHAT.q.off();}catch(e){}CHAT.q=null;CHAT.ref=null;chatClose();}
+{const _u=updateMP;updateMP=function(dt){const r=_u(dt);try{chatAttach();const show=!!MPF.ref&&!CHAT.open&&state==='play';const d=show?'block':'none';if(chatBtn.style.display!==d)chatBtn.style.display=d;}catch(e){}return r;};}
+{const _l=mpLeave;mpLeave=function(){chatDetach();chatBtn.style.display='none';return _l.apply(this,arguments);};}
+/* 콘솔에서도: "채팅 안녕" / "친구한테 안녕이라고 해" */
+{const _o=nlOne;nlOne=function(raw){const m=String(raw).match(/^\s*(?:채팅|말하기|전체 ?채팅)\s+(.+)$/)||String(raw).match(/^\s*(?:친구(?:들)?(?:한테|에게))\s+(.+?)(?:라고|이라고)?\s*(?:해|말해|보내)(?:줘)?\s*$/);
+  if(m&&MPF.ref){chatInp.value=m[1];chatPost();return'채팅 보냄: '+m[1];}return _o(raw);};}
+/* 오래된 채팅 정리 (1시간) */
+{const _j=updateMP;let cleaned=null;updateMP=function(dt){const r=_j(dt);if(MPF.ref&&cleaned!==MPF.ref){cleaned=MPF.ref;try{MPF.ref.child('c').orderByChild('t').endAt(Date.now()-3600e3).once('value',s=>s.forEach(c=>{c.ref.remove().catch(()=>{});}));}catch(e){}}return r;};}
 
 requestAnimationFrame(frame);
 })();
