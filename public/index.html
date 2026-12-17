@@ -9977,7 +9977,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261217-105604';
+const NB_BUILD='20261217-110440';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -11190,12 +11190,61 @@ function cvMarker(type,x,z,y,label,extra){const g=new THREE.Group();const ring=n
   g.position.set(x,y,z);CAVE.g.add(g);const mk=Object.assign({type,x,z,rad:1.2,label,g,cone,cave:true,y},extra||{});CAVE.mk.push(mk);return mk;}
 function cvCeil(p,x,z){/* 대략적인 천장 높이 */if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1,t=clamp(((x-p.ax)*dx+(z-p.az)*dz)/L2,0,1);return p.af+(p.bf-p.af)*t+p.h*.92;}
   const e=Math.min(1,Math.hypot((x-p.x)/p.rx,(z-p.z)/p.rz));return p.f+p.h*.42+p.h*.55*Math.sqrt(1-e*e);}
+function cvRock(r,seed){const rn=cvRnd(seed|0),pos=[],idx=[],LA=6,LO=9;
+  for(let i=0;i<=LA;i++){const a=i/LA*Math.PI;for(let j=0;j<LO;j++){const b=j/LO*6.2832,k=r*(.78+rn()*.38);pos.push(Math.sin(a)*Math.cos(b)*k,Math.cos(a)*k,Math.sin(a)*Math.sin(b)*k);}}
+  for(let i=0;i<LA;i++)for(let j=0;j<LO;j++){const a=i*LO+j,b=i*LO+(j+1)%LO,c=(i+1)*LO+j,d=(i+1)*LO+(j+1)%LO;idx.push(a,c,b,b,c,d);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));g.setIndex(idx);g.computeVertexNormals();return g;}
+/* 하나로 이어진 동굴 벽 (거리장 + 표면 그물망) — 통로·방이 매끄럽게 이어지고 구멍이 안 생김 */
+function smin(a,b,k){const h=clamp(.5+.5*(b-a)/k,0,1);return b+(a-b)*h-k*h*(1-h);}
+function cvPieceSDF(p,x,y,z){
+  if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1,t=clamp(((x-p.ax)*dx+(z-p.az)*dz)/L2,0,1),px=p.ax+dx*t,pz=p.az+dz*t,f=p.af+(p.bf-p.af)*t;
+    const u=Math.hypot(x-px,z-pz),hv=p.h*.5,cy=f+hv,e=Math.hypot(u/(p.r*1.05),(y-cy)/hv);return[Math.max((e-1)*Math.min(p.r,hv),f-y),f];}
+  const cy=p.f+p.h*.42,ry=y>cy?p.h*.58:p.h*.42,e=Math.hypot((x-p.x)/p.rx,(y-cy)/ry,(z-p.z)/p.rz);return[Math.max((e-1)*Math.min(p.rx,p.rz,ry),p.f-y),p.f];}
+function cvBucket(){const B=new Map();for(const p of CAVE.P){const b=cvAABB(p);for(let i=Math.floor(b[0]/16);i<=Math.floor(b[3]/16);i++)for(let j=Math.floor(b[2]/16);j<=Math.floor(b[5]/16);j++){const k=i*100003+j;let a=B.get(k);if(!a){a=[];B.set(k,a);}a.push(p);}}return B;}
+function cvAABB(p){if(p.k==='sg'){const r=p.r*1.1+1.5;return[Math.min(p.ax,p.bx)-r,Math.min(p.af,p.bf)-1.5,Math.min(p.az,p.bz)-r,Math.max(p.ax,p.bx)+r,Math.max(p.af,p.bf)+p.h+1.5,Math.max(p.az,p.bz)+r];}
+  return[p.x-p.rx-1.5,p.f-1.5,p.z-p.rz-1.5,p.x+p.rx+1.5,p.f+p.h+1.5,p.z+p.rz+1.5];}
+function cvField(x,y,z,B){const a=B.get(Math.floor(x/16)*100003+Math.floor(z/16));if(!a)return 9;let d=9,f=-1e9;for(const p of a){const r=cvPieceSDF(p,x,y,z);if(r[0]<d+1.2){if(r[0]<d)f=r[1];d=smin(d,r[0],1.2);}}
+  const w=clamp((y-f-.6)/1.6,0,1);return d+(cvNoise(x,y,z)*1.1+(vnoise(x*.55+y*.3,z*.55)-.5)*.5)*w;}
+function*cvSurfaceGen(){const C=1.1,B=cvBucket(),V=new Map(),key=(i,j,k)=>((i+30000)*4096+(j+1024))*60000+(k+30000);
+  const val=(i,j,k)=>{const q=key(i,j,k);let v=V.get(q);if(v===undefined){v=cvField(i*C,j*C,k*C,B);V.set(q,v);}return v;};
+  const cells=new Set();for(const p of CAVE.P){yield 0;const b=cvAABB(p);for(let i=Math.floor(b[0]/C);i<=Math.ceil(b[3]/C);i++)for(let j=Math.floor(b[1]/C);j<=Math.ceil(b[4]/C);j++)for(let k=Math.floor(b[2]/C);k<=Math.ceil(b[5]/C);k++)cells.add(key(i,j,k));}
+  const dec=q=>{const k=q%60000-30000,r=Math.floor(q/60000),j=r%4096-1024,i=Math.floor(r/4096)-30000;return[i,j,k];};
+  const pos=[],nor=[],col=[],vid=new Map(),idx=[];
+  const E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]],O=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]];
+  let cnt=0;for(const q of cells){if(++cnt%3000===0)yield 0;const[i,j,k]=dec(q);const v=O.map(o=>val(i+o[0],j+o[1],k+o[2]));let neg=0;for(const a of v)if(a<0)neg++;if(neg===0||neg===8)continue;
+    let sx=0,sy=0,sz=0,n=0;for(const[a,b]of E){if((v[a]<0)===(v[b]<0))continue;const t=v[a]/(v[a]-v[b]);sx+=O[a][0]+(O[b][0]-O[a][0])*t;sy+=O[a][1]+(O[b][1]-O[a][1])*t;sz+=O[a][2]+(O[b][2]-O[a][2])*t;n++;}
+    const x=(i+sx/n)*C,y=(j+sy/n)*C,z=(k+sz/n)*C;vid.set(q,pos.length/3);pos.push(x,y,z);
+    const gx=(v[1]+v[3]+v[5]+v[7])-(v[0]+v[2]+v[4]+v[6]),gy=(v[2]+v[3]+v[6]+v[7])-(v[0]+v[1]+v[4]+v[5]),gz=(v[4]+v[5]+v[6]+v[7])-(v[0]+v[1]+v[2]+v[3]),gl=Math.hypot(gx,gy,gz)||1;
+    const nx=-gx/gl,ny=-gy/gl,nz=-gz/gl;nor.push(nx,ny,nz);
+    const fl=ny>.62,band=vnoise(y*.9,x*.02+z*.02),c=fl?CV_FLOOR:(band<.33?CV_COL[0]:band<.66?CV_COL[1]:CV_COL[2]),k2=(fl?.95:.82)+vnoise(x*.5,z*.5+y*.3)*.3;col.push(c[0]*k2,c[1]*k2,c[2]*k2);}
+  cnt=0;for(const q of cells){if(++cnt%6000===0)yield 0;const[i,j,k]=dec(q);const v0=val(i,j,k);
+    for(let a=0;a<3;a++){const o=[0,0,0];o[a]=1;const v1=val(i+o[0],j+o[1],k+o[2]);if((v0<0)===(v1<0))continue;
+      const b=(a+1)%3,c=(a+2)%3,cs=[];for(const[db,dc]of[[0,0],[-1,0],[-1,-1],[0,-1]]){const d=[i,j,k];d[b]+=db;d[c]+=dc;const id=vid.get(key(d[0],d[1],d[2]));if(id===undefined){cs.length=0;break;}cs.push(id);}
+      if(cs.length<4)continue;if(v0<0)idx.push(cs[0],cs[1],cs[2],cs[0],cs[2],cs[3]);else idx.push(cs[0],cs[2],cs[1],cs[0],cs[3],cs[2]);}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(nor),3));
+  g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(col),3));g.setIndex(idx);CAVE.meshInfo=[pos.length/3,idx.length/3];return g;}
+/* 조금씩 나눠 만들기 (멈칫거림 방지). 급하면 한 번에 끝냄 */
+function cvJobStep(all){const J=CAVE.job;if(!J)return;try{let n=all?1e9:1;let r;while(n-->0){r=J.next();if(r.done)break;}
+    if(r&&r.done){CAVE.job=null;if(r.value&&CAVE.g){const m=new THREE.Mesh(r.value,CVM.rock);m.receiveShadow=false;CAVE.g.add(m);CAVE.mesh=m;}}}catch(e){CAVE.job=null;try{console.warn('cave',e);}catch(_){}}}
+function cvSurface(){const J=cvSurfaceGen();let r;do{r=J.next();}while(!r.done);return r.value;}
+const CV_FLOOR=lin('#8c7f6c');
+function cvTorches(){const rnd=cvRnd(9001);const fl=new THREE.MeshBasicMaterial({color:lin('#ffb347')}),gl=new THREE.MeshBasicMaterial({color:lin('#ff9a2a'),transparent:true,opacity:.35,depthWrite:false}),moss=new THREE.MeshBasicMaterial({color:lin('#7dffb0')});
+  const torch=(x,z,f,wx,wz,h)=>{const tx=x+wx,tz=z+wz,y=f+Math.min(2.3,h*.55);cvAdd(new THREE.CylinderGeometry(.05,.06,.55,5),CVM.wood,tx,y,tz,{rx:.35*Math.sign(wz||1)});cvAdd(new THREE.SphereGeometry(.13,8,6),fl,tx,y+.33,tz);cvAdd(new THREE.SphereGeometry(.38,8,6),gl,tx,y+.36,tz);CAVE.torches=(CAVE.torches||0)+1;};
+  for(const p of CAVE.segs){const dx=p.bx-p.ax,dz=p.bz-p.az,L=Math.hypot(dx,dz),px=-dz/L,pz=dx/L;let sd=1;
+    for(let d=3;d<L-2;d+=8){const t=d/L,x=p.ax+dx*t,z=p.az+dz*t,f=p.af+(p.bf-p.af)*t;torch(x,z,f,px*(p.r*.86)*sd,pz*(p.r*.86)*sd,p.h);sd=-sd;
+      for(let m=0;m<3;m++){const o=(rnd()-.5)*p.r*.9;cvAdd(new THREE.CircleGeometry(.12+rnd()*.12,6),moss,x+px*o+(rnd()-.5)*2,f+.04,z+pz*o+(rnd()-.5)*2,{rx:-Math.PI/2});}}}
+  for(const c of CAVE.chs){if(c.k!=='ch')continue;const n=Math.max(3,Math.round((c.rx+c.rz)/5));for(let i=0;i<n;i++){const q=i/n*6.2832+.3,x=c.x+Math.cos(q)*c.rx*.86,z=c.z+Math.sin(q)*c.rz*.86;torch(x,z,c.f,0,0,c.h);}}}
 function cvBuild(){if(CAVE.built||!CAVE.P.length)return;CAVE.built=true;const g=CAVE.g=new THREE.Group();scene.add(g);const rnd=cvRnd(31337);
-  for(const p of CAVE.P){const m=new THREE.Mesh(p.k==='sg'?cvTube(p):cvBlob(p),CVM.rock);m.receiveShadow=false;g.add(m);}
+  CAVE.job=cvSurfaceGen();
   const ch=id=>CAVE.chs.find(c=>c.id===id),R=(a,b)=>a+rnd()*(b-a);
   const inRoom=(c,pad)=>{for(let k=0;k<30;k++){const q=rnd()*6.2832,e=Math.sqrt(rnd())*(1-pad);const x=c.x+Math.cos(q)*c.rx*e,z=c.z+Math.sin(q)*c.rz*e;if(cvIn(c,x,undefined,z,.8)!==null)return[x,z];}return[c.x,c.z];};
-  const stal=(c,n,big)=>{for(let i=0;i<n;i++){const[x,z]=inRoom(c,.1);const top=cvCeil(c,x,z),L=R(1.5,big?6:3.5);cvAdd(new THREE.ConeGeometry(R(.3,big?1.1:.6),L,6),CVM.stal,x,top-L/2+.3,z,{rx:Math.PI});}};
-  const stag=(c,n,big)=>{for(let i=0;i<n;i++){const[x,z]=inRoom(c,.25);if(Math.hypot(x-c.x,z-c.z)<3)continue;const L=R(1,big?5:2.5),r=R(.4,big?1.2:.6);cvAdd(new THREE.ConeGeometry(r,L,7),CVM.stal,x,c.f+L/2-.1,z);CAVE.obs.push({x,z,r:r*.8});}};
+  const stal=(c,n,big)=>{for(let i=0;i<n;i++){const[x,z]=inRoom(c,.1);const top=cvCeil(c,x,z),L=R(.8,big?3.6:2),r=R(.25,big?.8:.45);cvAdd(new THREE.CylinderGeometry(r,r*R(.08,.25),L,7,2),CVM.stal,x,top-L/2+.25,z,{s:[1,1,R(.8,1.2)]});if(rnd()<.4)cvAdd(cvRock(r*.9,rnd()*1e4),CVM.stal,x,top-.1,z,{s:[1.4,.5,1.4]});}};
+  const stag=(c,n,big)=>{for(let i=0;i<n;i++){const[x,z]=inRoom(c,.25);if(Math.hypot(x-c.x,z-c.z)<3)continue;const L=R(.8,big?3.4:1.8),r=R(.45,big?1.3:.7);
+    cvAdd(new THREE.CylinderGeometry(r*.32,r,L,8,2),CVM.stal,x,c.f+L/2-.1,z);cvAdd(new THREE.SphereGeometry(r*.32,8,6),CVM.stal,x,c.f+L-.12,z);CAVE.obs.push({x,z,r:r*.8});}
+    /* 둥근 바위·자갈 */
+    for(let i=0;i<Math.ceil(n*.8);i++){const[x,z]=inRoom(c,.2);const r=R(.5,big?2.2:1.2);cvAdd(cvRock(r,rnd()*1e4),CVM.stal,x,c.f+r*.35,z,{s:[1,R(.55,.9),1],ry:rnd()*6});if(r>.9)CAVE.obs.push({x,z,r:r*.85});
+      for(let j=0;j<3;j++)cvAdd(cvRock(R(.12,.3),rnd()*1e4),CVM.dark,x+R(-2,2),c.f+.06,z+R(-2,2));}
+    for(let i=0;i<2;i++){const[x,z]=inRoom(c,.15);cvAdd(new THREE.CircleGeometry(R(.8,1.8),14),CVM.water,x,c.f+.05,z,{rx:-Math.PI/2});}};
   const mush=(c,n)=>{for(let i=0;i<n;i++){const[x,z]=inRoom(c,.15);const k=rnd()<.5?0:rnd()<.5?1:2;for(let j=0;j<3;j++){const ox=x+R(-.8,.8),oz=z+R(-.8,.8),h=R(.2,.7),r=R(.15,.4);cvAdd(new THREE.CylinderGeometry(.05,.07,h,5),CVM.stem,ox,c.f+h/2,oz);cvAdd(new THREE.SphereGeometry(r,8,5,0,6.2832,0,Math.PI/2),CVM.mush[k],ox,c.f+h,oz);}}};
   const ore=(p,n,mat)=>{for(let i=0;i<n;i++){let x,z,y;if(p.k==='sg'){const t=R(.15,.85),sd=rnd()<.5?1:-1,dx=p.bx-p.ax,dz=p.bz-p.az,L=Math.hypot(dx,dz);x=p.ax+dx*t+(-dz/L)*sd*(p.r*.92);z=p.az+dz*t+(dx/L)*sd*(p.r*.92);y=p.af+(p.bf-p.af)*t+R(.8,p.h*.7);}
       else{const q=rnd()*6.2832;x=p.x+Math.cos(q)*p.rx*.9;z=p.z+Math.sin(q)*p.rz*.9;y=p.f+R(1,p.h*.5);}
@@ -11242,7 +11291,7 @@ function cvBuild(){if(CAVE.built||!CAVE.P.length)return;CAVE.built=true;const g=
       cvMarker('xp_glyph',c.x,c.z,c.f,'오래된 벽화 살펴보기');}}
   /* 통로 곳곳 */
   for(const p of CAVE.segs){if(p.mine)continue;const n=Math.floor(Math.hypot(p.bx-p.ax,p.bz-p.az)/6);for(let i=0;i<n;i++){const t=R(.1,.9),x=p.ax+(p.bx-p.ax)*t,z=p.az+(p.bz-p.az)*t,f=p.af+(p.bf-p.af)*t,L=R(.8,2);
-      cvAdd(new THREE.ConeGeometry(R(.15,.35),L,5),CVM.stal,x+R(-1,1),f+p.h*.9-L/2,z+R(-1,1),{rx:Math.PI});}if(rnd()<.6)ore(p,1,rnd()<.5?CVM.blue:CVM.ruby);}
+      if(rnd()<.5)cvAdd(new THREE.CylinderGeometry(R(.15,.3),.04,L*.7,6),CVM.stal,x+R(-1,1),f+p.h*.88-L*.35,z+R(-1,1));else cvAdd(cvRock(R(.3,.7),rnd()*1e4),CVM.dark,x+R(-1.2,1.2),f+.15,z+R(-1.2,1.2),{s:[1,.6,1]});}if(rnd()<.6)ore(p,1,rnd()<.5?CVM.blue:CVM.ruby);}
   /* 입구: 바위로 감싼 굴 입구 + 광산 입구는 나무 틀 */
   for(const e of CAVE.ents){const ry=Math.atan2(e.x-e.ix,e.z-e.iz),px=Math.cos(ry),pz=-Math.sin(ry);
     for(let i=0;i<7;i++){const sd=i%2?1:-1,back=R(-1,4),w=e.r+R(.8,2.2);const x=e.x+px*w*sd-Math.sin(ry)*back,z=e.z+pz*w*sd-Math.cos(ry)*back;const s=R(1.4,2.8);cvAdd(new THREE.DodecahedronGeometry(s,0),CVM.dark,x,mtnH(x,z)+s*.4,z,{s:[1,R(.8,1.4),1],ry:rnd()*3});}
@@ -11256,7 +11305,9 @@ function cvBuild(){if(CAVE.built||!CAVE.P.length)return;CAVE.built=true;const g=
   const G=P.gifts||(P.gifts={});const spots=[['crystal',.3,.2],['crystal',-.4,-.3],['big',.5,-.4],['river',-.5,.3],['bones',.2,-.3],['grotto',0,.2]];
   spots.forEach(([id,ox,oz],i)=>{if((G.xp_cc|0)&1<<i)return;const c=ch(id);if(!c)return;const x=c.x+ox*c.rx,z=c.z+oz*c.rz,y=c.f+1.3;const m=cvAdd(XG.oct,XM.cr[0],x,y,z);m.userData.xb=y;m.userData.xx=x;m.userData.xz=z;XPL.cm[i]=m;});
   /* 내 손전등 */
-  const L=CAVE.light=new THREE.PointLight(0xffd7a0,0,34,1.4);scene.add(L);}
+  const L=CAVE.light=new THREE.PointLight(0xffe2b8,0,48,1.1);scene.add(L);
+  /* 길 밝히기: 모든 통로·방에 벽 횃불, 바닥 쪽 빛나는 이끼 */
+  cvTorches();}
 /* 지표면 구멍: 입구 경사로 위 지형 삼각형을 지움 */
 function cvHole(ch){if(!CAVE.P.length)return;const x0=ch.cx*CH,z0=ch.cz*CH;let near=false;for(const e of CAVE.ents)if(e.x>x0-30&&e.x<x0+CH+30&&e.z>z0-30&&e.z<z0+CH+30)near=true;if(!near)return;
   try{ch.group.traverse(o=>{if(!o.isMesh||o.material!==matTerrain||!o.geometry||!o.geometry.index)return;const g=o.geometry,pos=g.attributes.position.array,ix=g.index.array,keep=[];
@@ -11282,7 +11333,7 @@ function cvContain(){if(!CAVE.in)return;let f=cvFloor(P.x,P.z,P.y);
   if(f===null){const q=cvNear(P.x,P.z,P.y);if(q){P.x=q.x;P.z=q.z;f=q.f;}}
   for(const o of CAVE.obs){const dx=P.x-o.x,dz=P.z-o.z,d=Math.hypot(dx,dz),r=o.r+.35;if(d<r&&!o.water){if(d>1e-3){P.x=o.x+dx/d*r;P.z=o.z+dz/d*r;}}}
   if(f!==null){if(P.y<f){P.y=f;if(P.vy<0)P.vy=0;}const p=CAVE.lastP;if(p){const c=cvCeil(p,P.x,P.z)-1.85;if(P.y>c){P.y=Math.max(f,c);if(P.vy>0)P.vy=0;}}}}
-{const _u=updatePlayer;updatePlayer=function(dt){if(CAVE.K&&Math.hypot(P.x-CAVE.K.x,P.z-CAVE.K.z)<480)cvBuild();cvEnterCheck();const r=_u(dt);try{cvContain();cvEnterCheck();}catch(e){}return r;};}
+{const _u=updatePlayer;updatePlayer=function(dt){if(CAVE.K&&Math.hypot(P.x-CAVE.K.x,P.z-CAVE.K.z)<480)cvBuild();if(CAVE.job)cvJobStep(CAVE.in);cvEnterCheck();const r=_u(dt);try{cvContain();cvEnterCheck();}catch(e){}return r;};}
 /* 카메라: 동굴 안에서는 벽 안쪽으로 */
 {const _c=updateCamera;updateCamera=function(dt){const r=_c.apply(this,arguments);if(!CAVE.in||P.car||view==='fp')return r;
   const hx=P.x,hy=P.y+1.55,hz=P.z,cp=Math.cos(camPitch),dx=Math.sin(camYaw)*cp,dy=Math.sin(camPitch),dz=Math.cos(camYaw)*cp,dist=3.4;let s=1;
@@ -11292,8 +11343,8 @@ function cvContain(){if(!CAVE.in)return;let f=cvFloor(P.x,P.z,P.y);
 {const _e=updateEnv;updateEnv=function(dt){
   if(CAVE.dim&&CAVE.saved){sun.intensity=CAVE.saved[0];hemi.intensity=CAVE.saved[1];scene.fog.near=CAVE.saved[2];scene.fog.far=CAVE.saved[3];scene.fog.color.copy(CAVE.saved[4]);CAVE.dim=false;}
   const r=_e(dt);
-  if(CAVE.in&&state!=='title'){CAVE.saved=[sun.intensity,hemi.intensity,scene.fog.near,scene.fog.far,scene.fog.color.clone()];sun.intensity*=.04;hemi.intensity*=.16;scene.fog.near=3;scene.fog.far=48;scene.fog.color.setRGB(.012,.011,.01);CAVE.dim=true;}
-  if(CAVE.light){CAVE.light.intensity=CAVE.in?1.7:0;CAVE.light.position.set(P.x+Math.sin(camYaw)*1.2,P.y+2.2,P.z+Math.cos(camYaw)*1.2);}
+  if(CAVE.in&&state!=='title'){CAVE.saved=[sun.intensity,hemi.intensity,scene.fog.near,scene.fog.far,scene.fog.color.clone()];sun.intensity*=.05;hemi.intensity=Math.max(hemi.intensity*.5,.22);scene.fog.near=8;scene.fog.far=95;scene.fog.color.setRGB(.035,.036,.045);CAVE.dim=true;}
+  if(CAVE.light){CAVE.light.intensity=CAVE.in?2.6:0;CAVE.light.position.set(P.x+Math.sin(camYaw)*1.2,P.y+2.2,P.z+Math.cos(camYaw)*1.2);}
   return r;};}
 /* 동굴 안에서 쏘기: 땅·나무 판정 대신 동굴 벽까지 */
 {const _rw=rayWorld;rayWorld=function(o,d,maxT,skip){if(!CAVE.in||!cvBB(o.x,o.z))return _rw(o,d,maxT,skip);
@@ -11376,7 +11427,7 @@ const MINEW={on:false};
     const mk=cvMarker('xp_mdiary',rest.x+1.4,rest.z+1.2,rest.f,'광부의 낡은 일기장 읽기');}
   if(gold){for(let i=0;i<10;i++){const q=rnd()*6.2832,x=gold.x+Math.cos(q)*gold.rx*.92,z=gold.z+Math.sin(q)*gold.rz*.92,y=gold.f+R(.8,4);for(let j=0;j<4;j++)cvAdd(new THREE.BoxGeometry(R(.2,.5),R(.2,.5),R(.2,.5)),i%4?CVM.gold:CVM.ruby,x+R(-.5,.5),y+R(-.5,.5),z+R(-.5,.5),{rx:rnd()*3,ry:rnd()*3});}
     cvAdd(new THREE.BoxGeometry(1.2,.8,1.8),CVM.iron,gold.x+3,gold.f+.65,gold.z-2);CAVE.obs.push({x:gold.x+3,z:gold.z-2,r:1.1});
-    for(let i=0;i<8;i++){const L=R(1,3);cvAdd(new THREE.ConeGeometry(R(.2,.5),L,6),CVM.stal,gold.x+R(-8,8),cvCeil(gold,gold.x,gold.z)-L/2-R(0,2),gold.z+R(-6,6),{rx:Math.PI});}
+    for(let i=0;i<8;i++){const L=R(1,3);cvAdd(new THREE.CylinderGeometry(R(.2,.45),.05,L*.7,7),CVM.stal,gold.x+R(-8,8),cvCeil(gold,gold.x,gold.z)-L*.35-R(0,1.5),gold.z+R(-6,6));}
     for(let i=0;i<5;i++)cvAdd(new THREE.BoxGeometry(.18,.26,.18),CVM.lamp,gold.x+R(-7,7),gold.f+R(3,5),gold.z+R(-5,5));
     cvMarker('mine',gold.x-2,gold.z+2,gold.f,'금맥에서 광석 캐기');}};}
 {const _xa=xpAct;xpAct=function(t){if(t==='xp_mdiary'){notify(pick(['광부의 일기: "갱도 끝 금맥이 아직 반짝인다. 매일 조금씩만 캐자."','광부의 일기: "산 반대편 돌산 밑에도 굴이 있다더군. 거긴 수정이 빛난다지."','광부의 일기: "밤에 산 위로 녹색 빛이 떠다닌다. 다들 무서워서 내려가 버렸다…"']),4.5);return true;}return _xa(t);};}
