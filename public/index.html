@@ -9977,7 +9977,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261217-103554';
+const NB_BUILD='20261217-105038';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -11044,6 +11044,295 @@ for(const e of NL_ITEM)if(e[0]==='vest')e[1].push('방탄복','방탄 ?옷','아
     for(const k in ITEMS)if(!/^st\d/.test(k))P.inv[k]=(P.inv[k]||0)+cnt;return`가방에 모든 아이템 ${cnt}개씩 채움`;}
   if(bag&&full&&/(방탄|구급|붕대|진통|주사|드링크|생수|샌드위치|산소|수리|연료)/.test(s)){const it=nlItems(s);if(it.length){if(!P.inv)P.inv={};for(const k of it)P.inv[k]=(P.inv[k]||0)+99;return it.map(k=>ITEMS[k].n+' 99개').join(', ')+' 가방에 넣음';}}
   return _o(raw);};}
+
+/* ===== v134: 진짜 산 지형 + 지하 동굴 =====
+   - 산: 둥근 뿔 + 뾰족 바위 띠 대신, 여러 봉우리·능선·계곡·완만한 구릉이 섞인 자연 지형
+   - 동굴: 산 중턱 '돌산' 아래 지하에 숨겨진 동굴. 입구 3곳(서쪽 동굴 입구·북쪽 옛 광산·동쪽 바위 틈)
+     좁은 통로 → 큰 광장 → 수정 동굴 → 지하 강·폭포 → 뼈의 방 → 옛 광산 갱도 … 막다른 굴도 있음
+     종유석·석순·돌기둥·빛나는 버섯·광맥·거미줄·뼈·레일·나무 버팀목·랜턴·광차·지하 호수 */
+
+const CAVE={K:null,Bk:0,P:[],segs:[],chs:[],ents:[],g:null,built:false,in:false,mk:[],obs:[],light:null,saved:null,dim:false,bb:null,here:null,batRooms:{}};
+
+/* ---------- 1) 자연스러운 산 ---------- */
+function smax(a,b,k){return(a+b+Math.sqrt((a-b)*(a-b)+k*k))/2;}
+function ridged(x,z,oct){let s=0,a=1,f=1,n=0;for(let o=0;o<oct;o++){const v=1-Math.abs(vnoise(x*f+o*13.1,z*f+o*7.7)*2-1);s+=v*v*a;n+=a;a*=.5;f*=2.03;}return s/n;}
+const PEAKS=[{x:MTNX+20,z:MTNZ+10,h:235,r:320},{x:MTNX+430,z:MTNZ-150,h:175,r:210},{x:MTNX-320,z:MTNZ+300,h:150,r:220},{x:MTNX-60,z:MTNZ-420,h:115,r:200},{x:MTNX+300,z:MTNZ+380,h:95,r:170}];
+function natNoKnoll(x,z){const d=Math.hypot(x-MTNX,z-MTNZ);if(d>=MTNR)return 0;const t=1-d/MTNR;
+  const wx=x+(vnoise(x/230+3.1,z/230+7.3)-.5)*170,wz=z+(vnoise(x/230+11.7,z/230+1.9)-.5)*170;
+  let h=20*t;
+  for(const p of PEAKS){const q=Math.hypot(wx-p.x,wz-p.z)/p.r;if(q<2.6)h=smax(h,p.h*Math.exp(-q*q*1.55),26);}
+  h+=(ridged(wx/210,wz/210,3)-.45)*52*smoothS(15,140,h);                         /* 능선 */
+  const vl=Math.abs(vnoise(wx/330+5.3,wz/330+9.1)-.5);h-=(1-smoothS(0,.13,vl))*26*smoothS(25,150,h);   /* 계곡 */
+  h+=(vnoise(x/85,z/85)-.5)*16+(vnoise(x/31,z/31)-.5)*5+(vnoise(x/11,z/11)-.5)*1.6;   /* 구릉·잔기복 */
+  return Math.max(0,h*smoothS(0,.3,t));}
+function caveKnoll(x,z){const K=CAVE.K;if(!K)return 0;const q=Math.hypot(x-K.x,z-K.z)/175;if(q>2.3)return 0;
+  return 105*Math.exp(-q*q*2)+(ridged(x/55,z/55,2)-.4)*15*Math.exp(-q*q*1.5);}
+/* 돌산 자리 고르기 (모두에게 같은 결과) */
+{const feats=MFEAT.filter(f=>!/^xp_/.test(f.k));let best=null;
+  for(let a=-Math.PI;a<Math.PI;a+=.12)for(const rr of[430,480,530]){const x=MTNX+Math.cos(a)*rr,z=MTNZ+Math.sin(a)*rr;
+    if(feats.some(f=>Math.hypot(f.x-x,f.z-z)<f.rad*3+190))continue;if(Math.hypot(x-PEAKS[1].x,z-PEAKS[1].z)<300)continue;
+    let ok=true,mn=1e9,mx=-1e9;for(let i=0;i<16&&ok;i++){const q=i/16*6.2832;for(const rd of[90,190]){const px=x+Math.cos(q)*rd,pz=z+Math.sin(q)*rd;
+      if(!mtnCell(Math.floor(px/CH),Math.floor(pz/CH))||mtnWaterD(px,pz)<200){ok=false;break;}const h=natNoKnoll(px,pz);mn=Math.min(mn,h);mx=Math.max(mx,h);}}
+    if(!ok)continue;const s=mx-mn;if(!best||s<best.s)best={s,x,z,a};}
+  if(best)CAVE.K=best;}
+mtnBase=function(x,z){const d=Math.hypot(x-MTNX,z-MTNZ);if(d>=MTNR)return 0;return(natNoKnoll(x,z)+caveKnoll(x,z))*smoothS(0,240,mtnWaterD(x,z));};
+
+/* ---------- 2) 동굴 설계 (지역 좌표: K 기준 m, f = 기준 바닥 높이에서 +m) ---------- */
+const CV_CH=[
+  {id:'big',n:'거대한 지하 광장',x:0,z:0,f:10,rx:26,rz:20,h:17},
+  {id:'crystal',n:'수정 동굴',x:58,z:-28,f:14,rx:15,rz:12,h:10},
+  {id:'river',n:'지하 강과 폭포',x:-48,z:-42,f:2,rx:24,rz:13,h:13},
+  {id:'bones',n:'뼈의 방',x:-62,z:22,f:4,rx:10,rz:9,h:7},
+  {id:'mine',n:'옛 광산 막장',x:30,z:42,f:12,rx:9,rz:8,h:7},
+  {id:'grotto',n:'버섯 굴',x:-6,z:-62,f:-1,rx:9,rz:8,h:6}];
+const CV_T=[
+  {pts:[[18,-8,10],[38,-20,12],[50,-25,14]],r:3,h:5},
+  {pts:[[-18,-10,9],[-30,-24,6],[-36,-36,3]],r:3.2,h:5.5},
+  {pts:[[-58,-32,2],[-70,-10,3],[-66,14,4]],r:2.6,h:4.5},
+  {pts:[[10,16,10],[18,30,11],[27,37,12]],r:2.8,h:4.6,mine:1},
+  {pts:[[32,48,12],[36,72,13],[40,100,0]],r:2.7,h:4.4,mine:1,mouth:'B',to:[44,150]},
+  {pts:[[-66,-48,2],[-94,-60,4],[-120,-66,0]],r:3.4,h:5.6,mouth:'A',to:[-160,-74]},
+  {pts:[[70,-34,14],[96,-46,16],[118,-56,0]],r:2.2,h:4,mouth:'C',to:[156,-70]},
+  {pts:[[-18,14,10],[-34,30,9],[-40,46,8]],r:2.6,h:4.2,dead:'glyph'},
+  {pts:[[-30,-24,6],[-20,-46,1],[-10,-56,-1]],r:2.4,h:4}];
+function cvW(lx,lz){const K=CAVE.K;return[K.x+lx,K.z+lz];}
+function caveDesign(){const K=CAVE.K;if(!K)return;
+  let mn=1e9;for(let i=0;i<25;i++){const q=i/25*6.2832,rd=(i%5)*38;const x=K.x+Math.cos(q)*rd,z=K.z+Math.sin(q)*rd;mn=Math.min(mn,natNoKnoll(x,z)*smoothS(0,240,mtnWaterD(x,z)));}
+  CAVE.Bk=Math.max(4,mn);const B=CAVE.Bk;
+  for(const c of CV_CH){const[x,z]=cvW(c.x,c.z);CAVE.chs.push({k:'ch',id:c.id,n:c.n,x,z,f:B+c.f,rx:c.rx,rz:c.rz,h:c.h});}
+  for(const T of CV_T){const P_=T.pts.map(p=>{const[x,z]=cvW(p[0],p[1]);return{x,z,f:B+p[2]};});
+    if(T.mouth){/* 입구: 바깥쪽으로 걸어 나가다 땅 위로 나오는 곳 */const[mx,mz]=cvW(T.to[0],T.to[1]);const last=P_[P_.length-1];last.x=mx;last.z=mz;last.f=mtnRaw(mx,mz);
+      CAVE.ents.push({id:T.mouth,x:mx,z:mz,f:last.f,ix:P_[P_.length-2].x,iz:P_[P_.length-2].z,r:T.r,h:T.h});}
+    for(let i=0;i<P_.length-1;i++){const a=P_[i],b=P_[i+1];CAVE.segs.push({k:'sg',ax:a.x,az:a.z,af:a.f,bx:b.x,bz:b.z,bf:b.f,r:T.r,h:T.h,mine:!!T.mine,ent:!!T.mouth&&i===P_.length-2,mouth:T.mouth||null,dead:T.dead||null});
+      if(i>0)CAVE.chs.push({k:'jt',id:'jt',n:'동굴 통로',x:a.x,z:a.z,f:a.f,rx:T.r*1.25,rz:T.r*1.25,h:T.h*1.08});}
+    if(T.dead){const e=P_[P_.length-1];CAVE.chs.push({k:'jt',id:'dead_'+T.dead,n:'막다른 굴',x:e.x,z:e.z,f:e.f,rx:T.r*1.7,rz:T.r*1.7,h:T.h*1.1});}
+  }
+  CAVE.P=[...CAVE.chs,...CAVE.segs];
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of CAVE.P){for(const[x,z]of p.k==='sg'?[[p.ax,p.az],[p.bx,p.bz]]:[[p.x,p.z]]){const r=p.k==='sg'?p.r:Math.max(p.rx,p.rz);x0=Math.min(x0,x-r);x1=Math.max(x1,x+r);z0=Math.min(z0,z-r);z1=Math.max(z1,z+r);}}
+  CAVE.bb={x0:x0-4,x1:x1+4,z0:z0-4,z1:z1+4};}
+/* 입구 앞은 작은 평지(턱) + 나무 안 나게 */
+if(CAVE.K){for(const T of CV_T)if(T.mouth){const[mx,mz]=cvW(T.to[0],T.to[1]);MFEAT.push({x:mx,z:mz,k:'cave_'+T.mouth,rad:5});}}
+
+/* ---------- 산 높이 함수 다시 짜기 (기존 절벽·뾰족 바위 띠 제거) ---------- */
+mtnRaw=function(x,z){let h=mtnBase(x,z);if(h<=0)return 0;
+  for(const f of MFEAT){const d=Math.hypot(x-f.x,z-f.z);if(d>f.rad*4)continue;if(f.h===undefined)f.h=mtnBase(f.x,f.z);const w=1-smoothS(f.rad,f.rad*4,d);h+=(f.h-h)*w;}
+  const S=XPL.sites;if(S)for(const s of S){const d=Math.hypot(x-s.x,z-s.z),F=s.R+4;if(d>=F+36)continue;const w=d<=F?1:1-smoothS(F,F+36,d);h+=(s.y-h)*w;}
+  return h;};
+/* UFO·정령의 숲 자리 다시 고르기 (돌산과 안 겹치게, 옛 둥근 동굴은 없앰) */
+for(let i=MFEAT.length-1;i>=0;i--){const f=MFEAT[i];if(/^xp_/.test(f.k))MFEAT.splice(i,1);else if(!/^cave_/.test(f.k))f.h=undefined;}
+XPL.sites=null;XPL.raw=mtnBase;
+xpSites=function(){if(XPL.sites)return XPL.sites;const out=[];
+  try{const busy=MFEAT.map(f=>({x:f.x,z:f.z,r:f.rad*2.5+30}));for(const p of PEAKS)busy.push({x:p.x,z:p.z,r:p.r*.45});if(CAVE.K)busy.push({x:CAVE.K.x,z:CAVE.K.z,r:260});
+    for(const[k,R]of[['ufo',30],['grove',22]]){let best=null;
+      for(let a=-Math.PI;a<Math.PI;a+=.07)for(const rr of[380,440,500,560,620,670]){const x=MTNX+Math.cos(a)*rr,z=MTNZ+Math.sin(a)*rr;
+        if(busy.some(b=>Math.hypot(b.x-x,b.z-z)<b.r+R))continue;if(out.some(o=>Math.hypot(o.x-x,o.z-z)<o.R+R+170))continue;
+        let ok=true,mn=1e9,mx=-1e9;for(let i=0;i<12;i++){const q=i/12*6.2832,px=x+Math.cos(q)*(R+8),pz=z+Math.sin(q)*(R+8);
+          if(!mtnCell(Math.floor(px/CH),Math.floor(pz/CH))){ok=false;break;}const h=mtnBase(px,pz);if(h<10){ok=false;break;}mn=Math.min(mn,h);mx=Math.max(mx,h);}
+        if(!ok)continue;const sc=(mx-mn)+(trailD(x,z)<R+5?30:0);if(!best||sc<best.s)best={s:sc,x,z,a,R,k};}
+      if(best){best.y=mtnBase(best.x,best.z);out.push(best);}}}catch(e){}
+  XPL.sites=out;for(const s of out)MFEAT.push({x:s.x,z:s.z,k:'xp_'+s.k,rad:s.R+3,h:s.y});return out;};
+xpSites();MTNC.clear();MTN_TOP=null;
+caveDesign();
+try{for(const ch of[...chunks.values()])if(Math.abs(ch.cx*CH+50-MTNX)<MTNR+150&&Math.abs(ch.cz*CH+50-MTNZ)<MTNR+150)unloadChunk(ch);}catch(e){}
+XP_NAME.cave='돌산 동굴';
+
+/* ---------- 3) 동굴 안: 어디가 바닥이고 어디가 벽인지 ---------- */
+function cvIn(p,x,y,z,pad){
+  if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1;const t=((x-p.ax)*dx+(z-p.az)*dz)/L2;if(t<0||t>1)return null;
+    const px=p.ax+dx*t,pz=p.az+dz*t;if(Math.hypot(x-px,z-pz)>p.r-pad)return null;const f=p.af+(p.bf-p.af)*t;if(y!==undefined&&(y<f-.6||y>f+p.h*.96))return null;return f;}
+  const ax=x-p.x,az=z-p.z,rx=p.rx-pad,rz=p.rz-pad;if(rx<=0||rz<=0||(ax*ax)/(rx*rx)+(az*az)/(rz*rz)>1)return null;if(y!==undefined&&(y<p.f-.6||y>p.f+p.h*.96))return null;return p.f;}
+function cvBB(x,z){const b=CAVE.bb;return b&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1;}
+/* 발 딛을 바닥: 지금 높이 y 근처(아래로 1.3m 이내 위로 올라탈 수 있게)에서 가장 높은 것 */
+function cvFloor(x,z,y){let best=null,bp=null;for(const p of CAVE.P){const f=cvIn(p,x,undefined,z,.55);if(f===null)continue;if(y!==undefined&&f>y+1.3)continue;if(best===null||f>best){best=f;bp=p;}}CAVE.lastP=bp;return best;}
+function cvNear(x,z,y){/* 벽 밖이면 가장 가까운 걸을 수 있는 곳 */let best=null;
+  for(const p of CAVE.P){let qx,qz,f;
+    if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1;let t=clamp(((x-p.ax)*dx+(z-p.az)*dz)/L2,0,1);const px=p.ax+dx*t,pz=p.az+dz*t;let ox=x-px,oz=z-pz;const d=Math.hypot(ox,oz),R=p.r-.6;if(d>R){ox*=R/d;oz*=R/d;}qx=px+ox;qz=pz+oz;f=p.af+(p.bf-p.af)*t;}
+    else{const ax=x-p.x,az=z-p.z,rx=p.rx-.6,rz=p.rz-.6,e=Math.sqrt((ax*ax)/(rx*rx)+(az*az)/(rz*rz));const k=e>1?1/e:1;qx=p.x+ax*k;qz=p.z+az*k;f=p.f;}
+    if(y!==undefined&&Math.abs(f-y)>3)continue;const d=Math.hypot(qx-x,qz-z);if(!best||d<best.d)best={d,x:qx,z:qz,f};}
+  return best;}
+function cvVol(x,y,z){for(const p of CAVE.P){const f=cvIn(p,x,undefined,z,.25);if(f!==null&&y>f+.15&&y<f+p.h*.92)return true;}return false;}
+function cvRoom(x,z,y){let r=null;for(const p of CAVE.chs){if(p.k!=='ch')continue;if(cvIn(p,x,y,z,0)!==null){r=p;break;}}return r;}
+
+/* ---------- 4) 동굴 모양 만들기 ---------- */
+const CVM={rock:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,flatShading:true,side:THREE.DoubleSide}),
+  dark:new THREE.MeshStandardMaterial({color:lin('#4a433c'),roughness:1,flatShading:true}),stal:new THREE.MeshStandardMaterial({color:lin('#8a7f70'),roughness:.9,flatShading:true}),
+  wood:new THREE.MeshStandardMaterial({color:lin('#5b3c22'),roughness:.9}),iron:new THREE.MeshStandardMaterial({color:lin('#6a6e74'),metalness:.6,roughness:.5}),
+  lamp:new THREE.MeshBasicMaterial({color:lin('#ffc46a')}),mush:[new THREE.MeshBasicMaterial({color:lin('#5af0ff')}),new THREE.MeshBasicMaterial({color:lin('#ff8a3d')}),new THREE.MeshBasicMaterial({color:lin('#b88aff')})],
+  stem:new THREE.MeshStandardMaterial({color:lin('#d8cfb8'),roughness:.8}),gold:new THREE.MeshStandardMaterial({color:lin('#ffcf4a'),emissive:lin('#7a5200'),emissiveIntensity:.5,metalness:.8,roughness:.35}),
+  ruby:new THREE.MeshBasicMaterial({color:lin('#ff3b5a')}),blue:new THREE.MeshBasicMaterial({color:lin('#3b8cff')}),
+  water:new THREE.MeshBasicMaterial({color:lin('#1c8fb0'),transparent:true,opacity:.78,depthWrite:false}),fall:new THREE.MeshBasicMaterial({color:lin('#bfefff'),transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}),
+  lake:new THREE.MeshBasicMaterial({color:lin('#16c8c0'),transparent:true,opacity:.8,depthWrite:false}),bone:new THREE.MeshStandardMaterial({color:lin('#e8e0cc'),roughness:.7}),
+  web:new THREE.MeshBasicMaterial({color:lin('#e8eef2'),transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}),glyph:new THREE.MeshBasicMaterial({color:lin('#c9ff6a')}),
+  frame:new THREE.MeshStandardMaterial({color:lin('#4a3018'),roughness:.9})};
+function cvNoise(x,y,z){return vnoise(x*.31+y*.17,z*.31-y*.13)-.5+(vnoise(x*.9+5,z*.9+y*.5)-.5)*.4;}
+const CV_COL=[lin('#5a5148'),lin('#6e655b'),lin('#7d7366'),lin('#4b443d')];
+function cvGeo(pos,col,idx,self){/* 다른 방·통로 안으로 들어간 면은 지움 → 서로 뚫려 이어짐 */
+  const keep=[];for(let i=0;i<idx.length;i+=3){const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;const cx=(pos[a]+pos[b]+pos[c])/3,cy=(pos[a+1]+pos[b+1]+pos[c+1])/3,cz=(pos[a+2]+pos[b+2]+pos[c+2])/3;
+    let inside=false;for(const p of CAVE.P){if(p===self)continue;const f=cvIn(p,cx,undefined,cz,.12);if(f!==null&&cy>f-.4&&cy<f+p.h*.97){inside=true;break;}}if(!inside)keep.push(idx[i],idx[i+1],idx[i+2]);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(col),3));g.setIndex(keep);g.computeVertexNormals();return g;}
+function cvColor(col,x,y,z,floorish){const n=vnoise(x*.2+y*.3,z*.2);const c=CV_COL[floorish?3:(n<.35?0:n<.7?1:2)];const k=.85+vnoise(x*.7,z*.7+y)*.3;col.push(c[0]*k,c[1]*k,c[2]*k);}
+function cvBlob(p){const big=Math.max(p.rx,p.rz)>6,pos=[],col=[],idx=[],LA=big?16:9,LO=big?30:16,cy=p.f+p.h*.42;
+  for(let i=0;i<=LA;i++){const a=i/LA*Math.PI,ca=Math.cos(a),sa=Math.sin(a);for(let j=0;j<=LO;j++){const b=j/LO*6.2832,dx=sa*Math.cos(b),dz=sa*Math.sin(b);
+    const n=1+cvNoise(p.x+dx*p.rx,cy+ca*p.h,p.z+dz*p.rz)*.34;let x=p.x+dx*p.rx*n,z=p.z+dz*p.rz*n,y=cy+ca*(ca>0?p.h*.58*n:p.h*.6);
+    let fl=false;if(y<p.f){y=p.f+Math.max(0,cvNoise(x,0,z))*.25;fl=true;x=p.x+dx*p.rx*n;z=p.z+dz*p.rz*n;}pos.push(x,y,z);cvColor(col,x,y,z,fl);}}
+  for(let i=0;i<LA;i++)for(let j=0;j<LO;j++){const a=i*(LO+1)+j,b=a+LO+1;idx.push(a,b,a+1,a+1,b,b+1);}
+  return cvGeo(pos,col,idx,p);}
+function cvTube(p){const pos=[],col=[],idx=[],M=14,dx=p.bx-p.ax,dz=p.bz-p.az,L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L,px=-uz,pz=ux,N=Math.max(2,Math.ceil(L/2)+1);
+  for(let i=0;i<N;i++){const t=i/(N-1);const cx=p.ax+dx*t,cz=p.az+dz*t,f=p.af+(p.bf-p.af)*t;
+    for(let j=0;j<=M;j++){const th=j/M*6.2832-Math.PI/2,cs=Math.cos(th),sn=Math.sin(th);const n=1+cvNoise(cx+cs*2,f+sn*2,cz)*.32;
+      const u=p.r*cs*n*1.08;let v=p.h*.5+p.h*.5*sn*n;let fl=false;if(v<.05){v=Math.max(0,cvNoise(cx,1,cz))*.15;fl=true;}
+      const x=cx+px*u,z=cz+pz*u;pos.push(x,f+v,z);cvColor(col,x,f+v,z,fl);}}
+  for(let i=0;i<N-1;i++)for(let j=0;j<M;j++){const a=i*(M+1)+j,b=a+M+1;idx.push(a,b,a+1,a+1,b,b+1);}
+  return cvGeo(pos,col,idx,p);}
+function cvRnd(seed){let t=seed>>>0;return()=>{t+=0x6D2B79F5;let r=Math.imul(t^t>>>15,1|t);r^=r+Math.imul(r^r>>>7,61|r);return((r^r>>>14)>>>0)/4294967296;};}
+function cvAdd(geo,mat,x,y,z,o){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);if(o){if(o.rx!==undefined)m.rotation.x=o.rx;if(o.ry!==undefined)m.rotation.y=o.ry;if(o.rz!==undefined)m.rotation.z=o.rz;if(o.s)m.scale.set(o.s[0],o.s[1],o.s[2]);}CAVE.g.add(m);return m;}
+function cvMarker(type,x,z,y,label,extra){const g=new THREE.Group();const ring=new THREE.Mesh(markerRing,matMarker);ring.scale.setScalar(1.2);ring.position.y=.25;g.add(ring);const cone=new THREE.Mesh(markerCone,matMarker);cone.position.y=2.1;g.add(cone);
+  g.position.set(x,y,z);CAVE.g.add(g);const mk=Object.assign({type,x,z,rad:1.2,label,g,cone,cave:true,y},extra||{});CAVE.mk.push(mk);return mk;}
+function cvCeil(p,x,z){/* 대략적인 천장 높이 */if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1,t=clamp(((x-p.ax)*dx+(z-p.az)*dz)/L2,0,1);return p.af+(p.bf-p.af)*t+p.h*.92;}
+  const e=Math.min(1,Math.hypot((x-p.x)/p.rx,(z-p.z)/p.rz));return p.f+p.h*.42+p.h*.55*Math.sqrt(1-e*e);}
+function cvBuild(){if(CAVE.built||!CAVE.P.length)return;CAVE.built=true;const g=CAVE.g=new THREE.Group();scene.add(g);const rnd=cvRnd(31337);
+  for(const p of CAVE.P){const m=new THREE.Mesh(p.k==='sg'?cvTube(p):cvBlob(p),CVM.rock);m.receiveShadow=false;g.add(m);}
+  const ch=id=>CAVE.chs.find(c=>c.id===id),R=(a,b)=>a+rnd()*(b-a);
+  const inRoom=(c,pad)=>{for(let k=0;k<30;k++){const q=rnd()*6.2832,e=Math.sqrt(rnd())*(1-pad);const x=c.x+Math.cos(q)*c.rx*e,z=c.z+Math.sin(q)*c.rz*e;if(cvIn(c,x,undefined,z,.8)!==null)return[x,z];}return[c.x,c.z];};
+  const stal=(c,n,big)=>{for(let i=0;i<n;i++){const[x,z]=inRoom(c,.1);const top=cvCeil(c,x,z),L=R(1.5,big?6:3.5);cvAdd(new THREE.ConeGeometry(R(.3,big?1.1:.6),L,6),CVM.stal,x,top-L/2+.3,z,{rx:Math.PI});}};
+  const stag=(c,n,big)=>{for(let i=0;i<n;i++){const[x,z]=inRoom(c,.25);if(Math.hypot(x-c.x,z-c.z)<3)continue;const L=R(1,big?5:2.5),r=R(.4,big?1.2:.6);cvAdd(new THREE.ConeGeometry(r,L,7),CVM.stal,x,c.f+L/2-.1,z);CAVE.obs.push({x,z,r:r*.8});}};
+  const mush=(c,n)=>{for(let i=0;i<n;i++){const[x,z]=inRoom(c,.15);const k=rnd()<.5?0:rnd()<.5?1:2;for(let j=0;j<3;j++){const ox=x+R(-.8,.8),oz=z+R(-.8,.8),h=R(.2,.7),r=R(.15,.4);cvAdd(new THREE.CylinderGeometry(.05,.07,h,5),CVM.stem,ox,c.f+h/2,oz);cvAdd(new THREE.SphereGeometry(r,8,5,0,6.2832,0,Math.PI/2),CVM.mush[k],ox,c.f+h,oz);}}};
+  const ore=(p,n,mat)=>{for(let i=0;i<n;i++){let x,z,y;if(p.k==='sg'){const t=R(.15,.85),sd=rnd()<.5?1:-1,dx=p.bx-p.ax,dz=p.bz-p.az,L=Math.hypot(dx,dz);x=p.ax+dx*t+(-dz/L)*sd*(p.r*.92);z=p.az+dz*t+(dx/L)*sd*(p.r*.92);y=p.af+(p.bf-p.af)*t+R(.8,p.h*.7);}
+      else{const q=rnd()*6.2832;x=p.x+Math.cos(q)*p.rx*.9;z=p.z+Math.sin(q)*p.rz*.9;y=p.f+R(1,p.h*.5);}
+      for(let j=0;j<4;j++)cvAdd(new THREE.BoxGeometry(R(.2,.5),R(.2,.5),R(.2,.5)),mat,x+R(-.5,.5),y+R(-.5,.5),z+R(-.5,.5),{rx:rnd()*3,ry:rnd()*3});}};
+  /* 큰 광장: 종유석·석순·돌기둥·지하 호수·버섯 */
+  {const c=ch('big');stal(c,34,true);stag(c,14,true);mush(c,7);
+    for(let i=0;i<4;i++){const[x,z]=inRoom(c,.35);const top=cvCeil(c,x,z),H=top-c.f;cvAdd(new THREE.CylinderGeometry(R(.8,1.4),R(1.6,2.4),H,8),CVM.stal,x,c.f+H/2,z);CAVE.obs.push({x,z,r:2});}
+    const lx=c.x-c.rx*.42,lz=c.z+c.rz*.3;cvAdd(new THREE.CircleGeometry(8,30),CVM.lake,lx,c.f+.08,lz,{rx:-Math.PI/2});CAVE.obs.push({x:lx,z:lz,r:6.5,water:1});
+    cvMarker('xp_pool',lx+8.6,lz,c.f,'빛나는 지하 호수 물 마시기');ore(c,3,CVM.blue);}
+  /* 수정 동굴 */
+  {const c=ch('crystal');for(let i=0;i<22;i++){const q=rnd()*6.2832,e=R(.55,.95),x=c.x+Math.cos(q)*c.rx*e,z=c.z+Math.sin(q)*c.rz*e,m=XM.cr[i%3];
+      for(let j=0;j<3;j++){const h=R(1.2,4.5);cvAdd(new THREE.ConeGeometry(R(.25,.7),h,6),m,x+R(-1,1),c.f+h/2-.2,z+R(-1,1),{rx:R(-.5,.5),rz:R(-.5,.5)});}
+      if(i%3===0){const L=R(1,2.5);cvAdd(new THREE.ConeGeometry(R(.2,.5),L,6),m,x*.9+c.x*.1,cvCeil(c,x,z)-L/2,z*.9+c.z*.1,{rx:Math.PI});}CAVE.obs.push({x,z,r:1});}stal(c,10,false);}
+  /* 지하 강과 폭포 */
+  {const c=ch('river');stal(c,20,true);stag(c,6,false);
+    const rv=new THREE.Mesh(new THREE.PlaneGeometry(c.rx*1.7,3.6),CVM.water);rv.rotation.x=-Math.PI/2;rv.rotation.z=0;rv.position.set(c.x,c.f+.06,c.z-c.rz*.25);g.add(rv);CAVE.river=rv;
+    CAVE.obs.push({x:c.x-c.rx*.4,z:c.z-c.rz*.25,r:1.6,water:1},{x:c.x,z:c.z-c.rz*.25,r:1.6,water:1},{x:c.x+c.rx*.4,z:c.z-c.rz*.25,r:1.6,water:1});
+    const fx=c.x+c.rx*.8,fz=c.z-c.rz*.25,top=cvCeil(c,fx-1,fz);const fl=new THREE.Mesh(new THREE.PlaneGeometry(3.4,top-c.f),CVM.fall);fl.position.set(fx,c.f+(top-c.f)/2,fz);fl.rotation.y=Math.PI/2;g.add(fl);CAVE.fall={m:fl,x:fx,z:fz,y:c.f};
+    for(let i=0;i<5;i++)cvAdd(new THREE.DodecahedronGeometry(R(.5,1.2),0),CVM.stal,fx-1.5+R(-1,1),c.f+.3,fz+R(-2,2));mush(c,4);}
+  /* 뼈의 방 */
+  {const c=ch('bones');stal(c,10,false);
+    for(let i=0;i<14;i++){const[x,z]=inRoom(c,.2);cvAdd(new THREE.CylinderGeometry(.06,.06,R(.5,1.1),5),CVM.bone,x,c.f+.08,z,{rz:Math.PI/2,ry:rnd()*3});}
+    for(let i=0;i<3;i++){const[x,z]=inRoom(c,.3);cvAdd(new THREE.SphereGeometry(.22,8,6),CVM.bone,x,c.f+.2,z,{s:[1,.85,1.15]});}
+    for(let i=0;i<6;i++){const q=rnd()*6.2832,x=c.x+Math.cos(q)*c.rx*.8,z=c.z+Math.sin(q)*c.rz*.8;cvAdd(new THREE.PlaneGeometry(R(1.5,3),R(1.5,3)),CVM.web,x,c.f+R(2.5,5),z,{ry:-q+Math.PI/2,rz:rnd()*3});}
+    cvMarker('xp_bones',c.x,c.z+2,c.f,'오래된 뼈 더미 살펴보기');}
+  /* 옛 광산: 레일·나무 버팀목·랜턴·광차·금맥·보물상자 */
+  for(const p of CAVE.segs){if(!p.mine)continue;const dx=p.bx-p.ax,dz=p.bz-p.az,L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L,px=-uz,pz=ux,ry=Math.atan2(dx,dz);
+    for(const s of[-.45,.45])cvAdd(new THREE.BoxGeometry(.08,.1,L),CVM.iron,(p.ax+p.bx)/2+px*s,(p.af+p.bf)/2+.06,(p.az+p.bz)/2+pz*s,{ry,rx:Math.atan2(p.af-p.bf,L)});
+    for(let d=2;d<L-1;d+=4){const t=d/L,x=p.ax+dx*t,z=p.az+dz*t,f=p.af+(p.bf-p.af)*t,w=p.r*.8,H=p.h*.78;
+      for(const s of[-1,1])cvAdd(new THREE.BoxGeometry(.22,H,.22),CVM.frame,x+px*w*s,f+H/2,z+pz*w*s);cvAdd(new THREE.BoxGeometry(w*2+.3,.24,.24),CVM.frame,x,f+H,z,{ry});
+      if(Math.round(d/4)%2===0)cvAdd(new THREE.BoxGeometry(.18,.26,.18),CVM.lamp,x+px*w*.8,f+H-.35,z+pz*w*.8);}}
+  {const c=ch('mine');ore(c,6,CVM.gold);ore(c,3,CVM.ruby);
+    cvAdd(new THREE.BoxGeometry(1.2,.8,1.8),CVM.iron,c.x-3,c.f+.65,c.z);for(const s of[-1,1])for(const t of[-1,1])cvAdd(new THREE.CylinderGeometry(.22,.22,.12,10),CVM.iron,c.x-3+s*.62,c.f+.22,c.z+t*.6,{rz:Math.PI/2});CAVE.obs.push({x:c.x-3,z:c.z,r:1.1});
+    cvAdd(new THREE.BoxGeometry(1.6,.9,1),XM.wood,c.x+3,c.f+.45,c.z+2);cvAdd(new THREE.BoxGeometry(1.7,.25,1.1),XM.gold,c.x+3,c.f+1,c.z+2);CAVE.obs.push({x:c.x+3,z:c.z+2,r:.9});
+    cvMarker('xp_chest',c.x+3,c.z-.4,c.f,'오래된 보물상자 열기');cvMarker('xp_ore',c.x-1,c.z-3.4,c.f,'금맥 캐기');
+    for(let i=0;i<4;i++)cvAdd(new THREE.BoxGeometry(.18,.26,.18),CVM.lamp,c.x+R(-6,6),c.f+R(3,5),c.z+R(-5,5));}
+  /* 버섯 굴 */
+  {const c=ch('grotto');mush(c,10);stal(c,8,false);}
+  /* 막다른 굴의 벽화 */
+  {const c=CAVE.chs.find(c=>c.id==='dead_glyph');if(c){const G=new THREE.Group();const seg=CAVE.segs.find(s=>s.dead==='glyph');const ry=Math.atan2(seg.ax-seg.bx,seg.az-seg.bz);
+      G.position.set(c.x-Math.sin(ry)*(c.rx-.7),c.f+2,c.z-Math.cos(ry)*(c.rx-.7));G.rotation.y=ry;g.add(G);
+      const add=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.05),CVM.glyph);m.position.set(x,y,.1);G.add(m);};
+      add(2.6,.12,0,.8);add(1.6,.12,0,1.1);add(.7,.12,0,1.32);for(const x of[-.7,0,.7])add(.08,1.1,x,.2);for(let i=0;i<4;i++)add(.18,.3,-1.2+i*.8,-.6);
+      cvMarker('xp_glyph',c.x,c.z,c.f,'오래된 벽화 살펴보기');}}
+  /* 통로 곳곳 */
+  for(const p of CAVE.segs){if(p.mine)continue;const n=Math.floor(Math.hypot(p.bx-p.ax,p.bz-p.az)/6);for(let i=0;i<n;i++){const t=R(.1,.9),x=p.ax+(p.bx-p.ax)*t,z=p.az+(p.bz-p.az)*t,f=p.af+(p.bf-p.af)*t,L=R(.8,2);
+      cvAdd(new THREE.ConeGeometry(R(.15,.35),L,5),CVM.stal,x+R(-1,1),f+p.h*.9-L/2,z+R(-1,1),{rx:Math.PI});}if(rnd()<.6)ore(p,1,rnd()<.5?CVM.blue:CVM.ruby);}
+  /* 입구: 바위로 감싼 굴 입구 + 광산 입구는 나무 틀 */
+  for(const e of CAVE.ents){const ry=Math.atan2(e.x-e.ix,e.z-e.iz),px=Math.cos(ry),pz=-Math.sin(ry);
+    for(let i=0;i<7;i++){const sd=i%2?1:-1,back=R(-1,4),w=e.r+R(.8,2.2);const x=e.x+px*w*sd-Math.sin(ry)*back,z=e.z+pz*w*sd-Math.cos(ry)*back;const s=R(1.4,2.8);cvAdd(new THREE.DodecahedronGeometry(s,0),CVM.dark,x,mtnH(x,z)+s*.4,z,{s:[1,R(.8,1.4),1],ry:rnd()*3});}
+    cvAdd(new THREE.DodecahedronGeometry(e.r+1.2,0),CVM.dark,e.x-Math.sin(ry)*2,e.f+e.h+1.2,e.z-Math.cos(ry)*2,{s:[1.3,.6,1]});
+    if(e.id==='B'){const H=e.h*.85,w=e.r*.9;for(const s of[-1,1])cvAdd(new THREE.BoxGeometry(.3,H,.3),CVM.frame,e.x+px*w*s,e.f+H/2,e.z+pz*w*s);cvAdd(new THREE.BoxGeometry(w*2+.6,.32,.32),CVM.frame,e.x,e.f+H,e.z,{ry});cvAdd(new THREE.BoxGeometry(.2,.3,.2),CVM.lamp,e.x+px*w*.8,e.f+H-.4,e.z+pz*w*.8);}}
+  /* 동굴 포털 (서쪽 입구 앞) */
+  {const e=CAVE.ents.find(e=>e.id==='A');if(e){const ry=Math.atan2(e.x-e.ix,e.z-e.iz),x=e.x+Math.sin(ry)*9,z=e.z+Math.cos(ry)*9,y=mtnH(x,z);
+    cvAdd(new THREE.TorusGeometry(2.3,.38,8,28),XM.rock,x,y+2.6,z,{ry});const d=cvAdd(new THREE.CircleGeometry(2,28),XM.pdisc,x,y+2.6,z,{ry});XPL.discs.push(d);
+    const mx=x+Math.sin(ry)*2.5,mz=z+Math.cos(ry)*2.5;const mk=cvMarker('xp_portal',mx,mz,mtnH(mx,mz),'고대 포털 만지기 (다른 신비한 장소로 이동)',{xpk:'cave'});CAVE.mk.splice(CAVE.mk.indexOf(mk),1);mk.cave=false;markers.push(mk);CAVE.portalMk=mk;}}
+  /* 모을 수 있는 푸른 수정 6개 */
+  const G=P.gifts||(P.gifts={});const spots=[['crystal',.3,.2],['crystal',-.4,-.3],['big',.5,-.4],['river',-.5,.3],['bones',.2,-.3],['grotto',0,.2]];
+  spots.forEach(([id,ox,oz],i)=>{if((G.xp_cc|0)&1<<i)return;const c=ch(id);if(!c)return;const x=c.x+ox*c.rx,z=c.z+oz*c.rz,y=c.f+1.3;const m=cvAdd(XG.oct,XM.cr[0],x,y,z);m.userData.xb=y;m.userData.xx=x;m.userData.xz=z;XPL.cm[i]=m;});
+  /* 내 손전등 */
+  const L=CAVE.light=new THREE.PointLight(0xffd7a0,0,34,1.4);scene.add(L);}
+/* 지표면 구멍: 입구 경사로 위 지형 삼각형을 지움 */
+function cvHole(ch){if(!CAVE.P.length)return;const x0=ch.cx*CH,z0=ch.cz*CH;let near=false;for(const e of CAVE.ents)if(e.x>x0-30&&e.x<x0+CH+30&&e.z>z0-30&&e.z<z0+CH+30)near=true;if(!near)return;
+  try{ch.group.traverse(o=>{if(!o.isMesh||o.material!==matTerrain||!o.geometry||!o.geometry.index)return;const g=o.geometry,pos=g.attributes.position.array,ix=g.index.array,keep=[];
+    for(let i=0;i<ix.length;i+=3){const a=ix[i]*3,b=ix[i+1]*3,c=ix[i+2]*3,cx=(pos[a]+pos[b]+pos[c])/3,cy=(pos[a+1]+pos[b+1]+pos[c+1])/3,cz=(pos[a+2]+pos[b+2]+pos[c+2])/3;let cut=false;
+      for(const p of CAVE.segs){if(!p.ent)continue;const f=cvIn(p,cx,undefined,cz,-1.2);if(f!==null&&cy>f-.3&&cy<f+p.h+1.2){cut=true;break;}}if(!cut)keep.push(ix[i],ix[i+1],ix[i+2]);}
+    if(keep.length!==ix.length){g.setIndex(keep);}});}catch(e){}}
+{const _g=genChunk;genChunk=function(cx,cz){const ch=_g(cx,cz);try{cvHole(ch);}catch(e){}return ch;};}
+
+/* ---------- 5) 땅 높이: 동굴 안에서는 동굴 바닥 ---------- */
+{const _g=groundY;groundY=function(x,z,y){const g=_g(x,z,y);if(!CAVE.P.length||!cvBB(x,z))return g;
+  if(y===undefined){if(CAVE.in&&Math.abs(x-P.x)<.01&&Math.abs(z-P.z)<.01)y=P.y;else return g;}
+  if(!(CAVE.in||y<g-1.2))return g;
+  const f=cvFloor(x,z,y);if(f!==null)return f;if(!CAVE.in)return g;const q=cvNear(x,z,y);return q?q.f:g;};}
+{const _fc=forCols;forCols=function(x,z,fn){if(CAVE.in&&cvBB(x,z))return false;return _fc(x,z,fn);};}
+
+/* ---------- 6) 들어가기·나오기·벽 ---------- */
+function cvEnterCheck(){if(!CAVE.P.length||state!=='play'||P.car||P.ac||P.ride||P.sky||P.inRoom)return;
+  if(!CAVE.in){for(const p of CAVE.segs){if(!p.ent)continue;const f=cvIn(p,P.x,undefined,P.z,.4);if(f===null)continue;const surf=mtnH(P.x,P.z);
+      if(Math.abs(P.y-f)<1.4&&f<surf+.2){CAVE.in=true;cvMarkers(true);if(!(P.gifts||{}).xp_seen_cave){const G=P.gifts||(P.gifts={});G.xp_seen_cave=1;P.money+=2000;notify('🗺️ 새로운 장소 발견: 돌산 동굴 (+$2,000) · 안이 어두워요. 손전등을 켰어요',3.4);try{xpCheckAll();saveGame(true);}catch(e){}}break;}}}
+  else{const f=cvFloor(P.x,P.z,P.y);const surf=mtnH(P.x,P.z);if(f===null||(f>=surf-.25&&CAVE.lastP&&CAVE.lastP.ent)){if(P.y>=surf-.4){CAVE.in=false;cvMarkers(false);}}}}
+function cvMarkers(on){for(const m of CAVE.mk){const i=markers.indexOf(m);if(on&&i<0)markers.push(m);if(!on&&i>=0)markers.splice(i,1);}}
+function cvContain(){if(!CAVE.in)return;let f=cvFloor(P.x,P.z,P.y);
+  if(f===null){const q=cvNear(P.x,P.z,P.y);if(q){P.x=q.x;P.z=q.z;f=q.f;}}
+  for(const o of CAVE.obs){const dx=P.x-o.x,dz=P.z-o.z,d=Math.hypot(dx,dz),r=o.r+.35;if(d<r&&!o.water){if(d>1e-3){P.x=o.x+dx/d*r;P.z=o.z+dz/d*r;}}}
+  if(f!==null){if(P.y<f){P.y=f;if(P.vy<0)P.vy=0;}const p=CAVE.lastP;if(p){const c=cvCeil(p,P.x,P.z)-1.85;if(P.y>c){P.y=Math.max(f,c);if(P.vy>0)P.vy=0;}}}}
+{const _u=updatePlayer;updatePlayer=function(dt){if(CAVE.K&&Math.hypot(P.x-CAVE.K.x,P.z-CAVE.K.z)<480)cvBuild();cvEnterCheck();const r=_u(dt);try{cvContain();cvEnterCheck();}catch(e){}return r;};}
+/* 카메라: 동굴 안에서는 벽 안쪽으로 */
+{const _c=updateCamera;updateCamera=function(dt){const r=_c.apply(this,arguments);if(!CAVE.in||P.car||view==='fp')return r;
+  const hx=P.x,hy=P.y+1.55,hz=P.z,cp=Math.cos(camPitch),dx=Math.sin(camYaw)*cp,dy=Math.sin(camPitch),dz=Math.cos(camYaw)*cp,dist=3.4;let s=1;
+  for(;s>.08;s-=.08){const x=hx-dx*dist*s,y=hy-dy*dist*s+.25*s,z=hz-dz*dist*s;if(cvVol(x,y,z))break;}
+  camera.up.set(0,1,0);camera.position.set(hx-dx*dist*s,hy-dy*dist*s+.25*s,hz-dz*dist*s);camera.lookAt(hx+dx*4,hy+dy*4,hz+dz*4);return r;};}
+/* 어둡게 + 손전등 */
+{const _e=updateEnv;updateEnv=function(dt){
+  if(CAVE.dim&&CAVE.saved){sun.intensity=CAVE.saved[0];hemi.intensity=CAVE.saved[1];scene.fog.near=CAVE.saved[2];scene.fog.far=CAVE.saved[3];scene.fog.color.copy(CAVE.saved[4]);CAVE.dim=false;}
+  const r=_e(dt);
+  if(CAVE.in&&state!=='title'){CAVE.saved=[sun.intensity,hemi.intensity,scene.fog.near,scene.fog.far,scene.fog.color.clone()];sun.intensity*=.04;hemi.intensity*=.16;scene.fog.near=3;scene.fog.far=48;scene.fog.color.setRGB(.012,.011,.01);CAVE.dim=true;}
+  if(CAVE.light){CAVE.light.intensity=CAVE.in?1.7:0;CAVE.light.position.set(P.x+Math.sin(camYaw)*1.2,P.y+2.2,P.z+Math.cos(camYaw)*1.2);}
+  return r;};}
+/* 동굴 안에서 쏘기: 땅·나무 판정 대신 동굴 벽까지 */
+{const _rw=rayWorld;rayWorld=function(o,d,maxT,skip){if(!CAVE.in||!cvBB(o.x,o.z))return _rw(o,d,maxT,skip);
+  let te=maxT;for(let t=.5;t<maxT;t+=.4){if(!cvVol(o.x+d.x*t,o.y+d.y*t,o.z+d.z*t)){te=t;break;}}
+  const mh=meshH;meshH=()=>-1e9;const sv=[];for(const ch of chunks.values()){const x0=ch.cx*CH,z0=ch.cz*CH;if(x0>CAVE.bb.x1||x0+CH<CAVE.bb.x0||z0>CAVE.bb.z1||z0+CH<CAVE.bb.z0)continue;sv.push([ch,ch.col]);ch.col=[];}
+  let r;try{r=_rw(o,d,te,skip);}finally{meshH=mh;for(const[ch,c]of sv)ch.col=c;}
+  if(r&&r.type==='none'&&te<maxT)return{t:te,type:'wall'};return r;};}
+
+/* ---------- 7) 상호작용 · 효과 ---------- */
+{const _xa=xpAct;xpAct=function(t){const G=P.gifts||(P.gifts={});
+  if(t==='xp_ore'){if(G.xp_oreD===dayCount){notify('오늘은 더 캘 금이 안 보여요.',1.8);return true;}G.xp_oreD=dayCount;const v=RI(4,15)*500;P.money+=v;shake=Math.max(shake,.15);
+    try{for(let i=0;i<3;i++)setTimeout(()=>noise(1400,.06,.25),i*260);}catch(e){}notify(`⛏️ 금맥을 캤어요! 금 조각 +$${v.toLocaleString()}`,2.4);try{saveGame(true);}catch(e){}return true;}
+  if(t==='xp_bones'){if(G.xp_bonesD!==dayCount&&Math.random()<.5){G.xp_bonesD=dayCount;P.money+=2500;notify('뼈 더미 속에서 녹슨 반지를 찾았어요. +$2,500',2.6);}
+    else notify(pick(['오래전에 길을 잃은 탐험가의 뼈 같아요… 벽에 "광산 쪽으로 가지 마라"라고 긁혀 있어요.','큰 짐승의 뼈예요. 이빨 자국이 있어요.','거미줄 사이로 바람이 불어요. 어딘가 바깥과 이어져 있나 봐요.']),3.6);return true;}
+  if(t==='xp_portal'&&interact&&interact.m&&interact.m.xpk==='cave'){xpTP('cave');return true;}
+  return _xa(t);};}
+xpTP=function(k){const L=['cave',...xpSites().map(s=>s.k)];const i=L.indexOf(k);const nk=L[(i+1)%L.length];let x,z;
+  if(nk==='cave'){const e=CAVE.ents.find(e=>e.id==='A');if(!e)return;const ry=Math.atan2(e.x-e.ix,e.z-e.iz);x=e.x+Math.sin(ry)*14;z=e.z+Math.cos(ry)*14;}
+  else{const s=xpSite(nk);[x,z]=xpAt(s,0,s.R+14);}
+  CAVE.in=false;cvMarkers(false);P.x=x;P.z=z;P.y=groundY(x,z)+.2;P.vy=0;P.roofB=null;try{updateChunks(true);}catch(e){}
+  try{for(let i=0;i<5;i++)setTimeout(()=>tone(400+i*160,900+i*160,.15,.08),i*70);}catch(e){}notify('🌀 포털을 지나 '+(XP_NAME[nk]||nk)+'에 도착했어요.',2.6);};
+function cvTick(dt){if(!CAVE.built)return;
+  if(CAVE.fall&&CAVE.fall.m){CAVE.fall.m.material.opacity=.45+Math.sin(time*9)*.08;if(CAVE.in&&Math.hypot(P.x-CAVE.fall.x,P.z-CAVE.fall.z)<40&&Math.random()<dt*6)try{puff(CAVE.fall.x-1,CAVE.fall.y+.5,CAVE.fall.z+R(-1.5,1.5),.55);}catch(e){}}
+  if(CAVE.river)CAVE.river.material.opacity=.7+Math.sin(time*2.3)*.06;
+  if(!CAVE.in){CAVE.here=null;return;}
+  const room=cvRoom(P.x,P.z,P.y);if(room!==CAVE.here){CAVE.here=room;if(room){notify('🕳️ '+room.n,1.8);
+      if((room.id==='big'||room.id==='river')&&time-(CAVE.batRooms[room.id]||-99)>90){CAVE.batRooms[room.id]=time;
+        for(let i=0;i<16;i++){const m=new THREE.Mesh(XG.bat,XM.bat);scene.add(m);const q=Math.random()*6.2832;
+          XPL.bats.push({m,t:0,ph:Math.random()*6,x:room.x+Math.cos(q)*room.rx*.5,z:room.z+Math.sin(q)*room.rz*.5,y:room.f+room.h*.7,vx:Math.cos(q)*8,vz:Math.sin(q)*8,vy:R(-.3,.3)});}
+        try{for(let i=0;i<5;i++)setTimeout(()=>noise(1800,.08,.05),i*140);}catch(e){}notify('🦇 박쥐 떼가 날아올라요!',1.6);}}}}
+{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{cvTick(dt);}catch(e){}};}
+/* 지도·지역 이름·콘솔 장소 */
+{const _rl=regionLabels;regionLabels=function(){const L=_rl();if(CAVE.K){const G=P.gifts||{};L.push([G.xp_seen_cave?'돌산 동굴':'돌산',CAVE.K.x,CAVE.K.z]);}return L;};}
+{const _rn=regionName;regionName=function(x,z){if(CAVE.in){const r=cvRoom(P.x,P.z,P.y);return r?r.n:'돌산 동굴 통로';}if(CAVE.K&&Math.hypot(x-CAVE.K.x,z-CAVE.K.z)<190)return'돌산';return _rn(x,z);};}
+{const _np=nlPlaces;nlPlaces=function(){const L=_np().filter(p=>!/동굴/.test(p.n));const e=CAVE.ents.find(e=>e.id==='A');
+  if(e){const ry=Math.atan2(e.x-e.ix,e.z-e.iz);L.push({n:'돌산 동굴 입구',p:{x:e.x+Math.sin(ry)*12,z:e.z+Math.cos(ry)*12},w:['동굴','돌산 동굴','돌산']});}
+  const b=CAVE.ents.find(e=>e.id==='B');if(b){const ry=Math.atan2(b.x-b.ix,b.z-b.iz);L.push({n:'옛 광산 입구',p:{x:b.x+Math.sin(ry)*12,z:b.z+Math.cos(ry)*12},w:['광산','폐광','옛 광산']});}return L;};}
+/* 동물은 돌산 동굴 입구 근처 X */
+{const _a=aniSpotOK;aniSpotOK=function(x,z){for(const e of CAVE.ents)if(Math.hypot(x-e.x,z-e.z)<14)return false;return _a(x,z);};}
 
 requestAnimationFrame(frame);
 })();
