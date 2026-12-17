@@ -9977,7 +9977,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261217-130009';
+const NB_BUILD='20261217-130834';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -11484,6 +11484,121 @@ function chatDetach(){try{if(CHAT.q)CHAT.q.off();}catch(e){}CHAT.q=null;CHAT.ref
   if(m&&MPF.ref){chatInp.value=m[1];chatPost();return'채팅 보냄: '+m[1];}return _o(raw);};}
 /* 오래된 채팅 정리 (1시간) */
 {const _j=updateMP;let cleaned=null;updateMP=function(dt){const r=_j(dt);if(MPF.ref&&cleaned!==MPF.ref){cleaned=MPF.ref;try{MPF.ref.child('c').orderByChild('t').endAt(Date.now()-3600e3).once('value',s=>s.forEach(c=>{c.ref.remove().catch(()=>{});}));}catch(e){}}return r;};}
+
+/* ===== v138: 멀티 동작·효과 맞추기 =====
+   - 친구가 쏜 로켓·수류탄이 날아가는 모습, 폭발, 연막·섬광, 차 폭발이 내 화면에도 보임 (이벤트 채널 rooms/방/e)
+   - 친구의 자세: 들고 있는 총, 조준, 웅크리기, 점프·낙하, 수영, 주먹질(콤보), 장전, 구르기, 쓰러짐
+   - 친구 차가 망가지면 연기·불, 터지면 까맣게
+   - 내 로켓이 친구(사람·차·기체)에 닿으면 그 자리에서 터짐 */
+
+const EV={ref:null,q:null,t0:0,pid:0,mine:[],rp:[],sent:0,win:0};
+const EV_PK=['rocket','frag','flash','smoke'];
+function evPush(k,d){if(!MPF.ref)return;const now=performance.now();if(now-EV.win>1000){EV.win=now;EV.sent=0;}if(++EV.sent>25)return;
+  const r=MPF.ref.child('e').push({u:MPF.uid,k,d,t:firebase.database.ServerValue.TIMESTAMP});
+  if(r&&r.key){const key=r.key;setTimeout(()=>{try{MPF.ref&&MPF.ref.child('e/'+key).remove().catch(()=>{});}catch(e){}},9000);}}
+const q2=v=>Math.round(v*100)/100;
+
+/* ---------- 보내기 ---------- */
+{const _sp=spawnProj;spawnProj=function(kind,x,y,z,vx,vy,vz){const r=_sp.apply(this,arguments);try{const p=projs[projs.length-1];if(p&&MPF.ref){p.pid=++EV.pid;p.mine=true;
+  const ki=EV_PK.indexOf(kind);if(ki>=0)evPush('pj',[ki,q2(x),q2(y),q2(z),q2(vx),q2(vy),q2(vz),p.pid]);}}catch(e){}return r;};}
+{const _ex=explodeAt;explodeAt=function(x,y,z,R_,byPlayer){if(byPlayer===true&&MPF.ref&&!EV.applying)evPush('bm',[q2(x),q2(y),q2(z),q2(R_)]);return _ex.apply(this,arguments);};}
+{const _e=explode;explode=function(c,byPlayer){const send=!c.dead&&MPF.ref&&!EV.applying&&(byPlayer||c===P.car||c.personal||c.myOwn||(P.ride&&P.ride.c===c));const r=_e.apply(this,arguments);try{if(send)evPush('cb',[q2(c.x),q2((c.y||0)+1),q2(c.z)]);}catch(e){}return r;};}
+{const _fb=flashBang;flashBang=function(x,y,z){if(MPF.ref&&!EV.applying)evPush('fl',[q2(x),q2(y),q2(z)]);return _fb.apply(this,arguments);};}
+/* 내 로켓이 친구 몸·차·기체에 닿으면 터지게 + 연막 알리기 */
+function evRemoteHit(x,y,z){if(!MPF.ref)return false;const M=rideMates();
+  for(const[id,r]of MP.remotes){if(M.has(id))continue;const s=MPF.peers.get(id)||{};if(s.r)continue;
+    if(r.air&&Math.hypot(r.air.x-x,r.air.z-z)<(r.air.kind==='jet'?7:6)&&Math.abs(r.air.y-y)<4)return true;
+    if(r.inCar&&r.car&&Math.hypot(r.x-x,r.z-z)<2.6&&y<r.y+2.4)return true;
+    if(!r.inCar&&!r.inAir&&Math.hypot(r.x-x,r.z-z)<1.1&&y>r.y-.2&&y<r.y+2.1)return true;}
+  return false;}
+{const _up=updateProjs;updateProjs=function(dt){
+  for(const p of projs){if(!p.mine)continue;
+    if(p.kind==='rocket'&&p.t<4.5&&evRemoteHit(p.x+p.vx*dt,p.y+p.vy*dt,p.z+p.vz*dt))p.t=99;
+    if(p.kind==='smoke'&&p.sm&&!p.smSent){p.smSent=1;evPush('sm',[q2(p.x),q2(p.y),q2(p.z)]);}}
+  return _up(dt);};}
+
+/* ---------- 받기: 친구 효과 그리기 (피해는 원래대로 쏜 사람이 계산) ---------- */
+function evBoomFx(x,y,z,R_){const d=Math.hypot(P.x-x,P.z-z);if(d>1400)return;EV.applying=true;
+  try{shake=Math.max(shake,clamp(1.2-d/60,0,1));const v=clamp(1-d/600,.05,1);noise(70,1.1,v);noise(400,.4,.6*v);
+    for(let i=0;i<70;i++)emit(sparks,x,y+.4,z,R(-11,11),R(2,14),R(-11,11),R(.4,1.1),i%3?FIRE:SPK,6);for(let i=0;i<26;i++)puff(x+R(-2,2),y+R(.5,2.5),z+R(-2,2),R(.12,.3));decal(x,z,R(2,2.8),'#151311',.9);
+    /* 내 화면의 행인·차도 반응 (수배 X) */
+    for(const p of peds){if(p.dead)continue;const dd=Math.hypot(p.x-x,p.z-z);if(dd<R_){const k=(1-dd/R_)*14+4,nx=(p.x-x)/(dd||1),nz=(p.z-z)/(dd||1);killPed(p,0,0,false);launchPed(p,nx*k,nz*k,4+k*.5);}else if(dd<R_*3){p.flee=10;p.fleeFrom={x,z};}}
+    for(const c of cars){if(c.dead||c===P.car||c.personal)continue;if(Math.hypot(c.x-x,c.z-z)<R_*.8){c.hp=(c.hp||100)-60;if(c.hp<=0)try{explode(c,false);}catch(e){}}}
+  }catch(e){}EV.applying=false;}
+function evAddProj(u,d){const k=EV_PK[d[0]|0];if(!k)return;const m=new THREE.Mesh(projGeo[k],matGun);m.scale.setScalar(k==='rocket'?1:1.6);scene.add(m);m.position.set(d[1],d[2],d[3]);
+  EV.rp.push({u,k,m,x:d[1],y:d[2],z:d[3],vx:d[4],vy:d[5],vz:d[6],pid:d[7],t:0,rest:false});if(k==='rocket')try{gunSnd('rpg',clamp(1-Math.hypot(d[1]-P.x,d[3]-P.z)/700,.05,1),Math.hypot(d[1]-P.x,d[3]-P.z));}catch(e){}}
+function evEndProj(u,x,y,z){let best=-1,bd=12;for(let i=0;i<EV.rp.length;i++){const p=EV.rp[i];if(p.u!==u||p.k==='smoke')continue;const d=Math.hypot(p.x-x,p.y-y,p.z-z);if(d<bd){bd=d;best=i;}}
+  if(best>=0){scene.remove(EV.rp[best].m);EV.rp.splice(best,1);}}
+function evProjTick(dt){for(let i=EV.rp.length-1;i>=0;i--){const p=EV.rp[i];p.t+=dt;
+  if(p.k==='rocket'){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.m.position.set(p.x,p.y,p.z);p.m.lookAt(p.x+p.vx,p.y+p.vy,p.z+p.vz);
+    emit(smoke,p.x-p.vx*.02,p.y,p.z-p.vz*.02,R(-.3,.3),R(.2,.6),R(-.3,.3),R(.8,1.6),[.75,.75,.75],-.2);emit(sparks,p.x,p.y,p.z,-p.vx*.05,0,-p.vz*.05,.12,FIRE,0);
+    if(p.t>5||p.y<groundY(p.x,p.z)-1){scene.remove(p.m);EV.rp.splice(i,1);}continue;}
+  if(!p.rest){p.vy-=14*dt;let nx=p.x+p.vx*dt,ny=p.y+p.vy*dt,nz=p.z+p.vz*dt;const gy=groundY(nx,nz,ny+.5)+.06;if(ny<gy){ny=gy;if(Math.abs(p.vy)>2.5)p.vy*=-.35;else p.vy=0;p.vx*=.6;p.vz*=.6;if(Math.hypot(p.vx,p.vz)<.3&&p.vy===0)p.rest=true;}
+    p.x=nx;p.y=ny;p.z=nz;p.m.position.set(nx,ny,nz);p.m.rotation.x+=8*dt;}
+  if(p.k==='smoke'&&p.t>1.3){if(!p.sm){p.sm={x:p.x,z:p.z,r:15,until:time+22};SMOKES.push(p.sm);}
+    if(time<p.sm.until){const k=dt*(p.t<5?80:45);for(let n=0;n<k||Math.random()<k-n;n++)emit(smoke,p.x+R(-3,3),p.y+.3,p.z+R(-3,3),R(-5.5,5.5),R(.4,1.8),R(-5.5,5.5),R(8,13),[.86,.86,.88],-.08);}
+    if(time>p.sm.until+6){scene.remove(p.m);EV.rp.splice(i,1);const j=SMOKES.indexOf(p.sm);if(j>=0)SMOKES.splice(j,1);}continue;}
+  if(p.t>(p.k==='frag'?4:p.k==='flash'?3:30)){scene.remove(p.m);EV.rp.splice(i,1);}}}
+function evOn(v){if(!v||typeof v!=='object'||v.u===MPF.uid||typeof v.k!=='string'||!Array.isArray(v.d))return;if(!v.d.every(x=>typeof x==='number'&&isFinite(x)))return;
+  if(typeof v.t==='number'&&v.t<EV.t0)return;const d=v.d;
+  if(v.k==='pj'&&d.length>=8){if(Math.hypot(d[1]-P.x,d[3]-P.z)<1200)evAddProj(v.u,d);return;}
+  if(v.k==='bm'&&d.length>=4){evEndProj(v.u,d[0],d[1],d[2]);evBoomFx(d[0],d[1],d[2],d[3]);return;}
+  if(v.k==='cb'&&d.length>=3){evBoomFx(d[0],d[1],d[2],6);try{bigBoom(d[0],d[1],d[2],1,true);}catch(e){}return;}
+  if(v.k==='fl'&&d.length>=3){evEndProj(v.u,d[0],d[1],d[2]);EV.applying=true;try{flashBang(d[0],d[1],d[2]);}catch(e){}EV.applying=false;return;}
+  if(v.k==='sm'&&d.length>=3){/* 연막은 날아간 수류탄이 이미 그리고 있음. 못 받았으면 여기서 */if(!EV.rp.some(p=>p.u===v.u&&p.k==='smoke'&&Math.hypot(p.x-d[0],p.z-d[2])<10))evAddProj(v.u,[3,d[0],d[1],d[2],0,0,0,0]);return;}}
+function evAttach(){if(EV.ref===MPF.ref)return;evDetach();if(!MPF.ref)return;EV.ref=MPF.ref;EV.t0=Date.now()+(MPF.offset||0)-3000;
+  EV.q=MPF.ref.child('e').limitToLast(30);EV.q.on('child_added',s=>{if(EV.ref!==MPF.ref)return;try{evOn(s.val());}catch(e){}});}
+function evDetach(){try{if(EV.q)EV.q.off();}catch(e){}EV.q=null;EV.ref=null;for(const p of EV.rp)scene.remove(p.m);EV.rp.length=0;}
+
+/* ---------- 자세 보내기 ---------- */
+const PO_PUNCH=['jab','cross','hook','upper'];
+{const _x=mpExtra;mpExtra=function(p){_x(p);
+  p.cw=P.car||P.ac?'':String(P.cur||'fist').slice(0,12);
+  p.po=[P.grounded||P.swim?0:1,P.swim?1:0,q2(P.guardW||0),q2(P.aimW||0),q2(P.holdW||0),LONGW[P.cur]?1:0,q2(camPitch),q2(P.crW||0),P.reloadT>0?q2(1-P.reloadT/(P.reloadDur||1.4)):-1,P.prone?1:0,(P.downed||P.hp<=0)?1:0,q2(P.vy||0)];
+  p.pm=P.melee?[Math.max(0,PO_PUNCH.indexOf(P.melee.k)),q2(P.melee.t),EV.pmN=(P.melee!==EV.lastMelee?(EV.lastMelee=P.melee,(EV.pmN||0)+1):EV.pmN||0)]:0;
+  p.rl=(P.rollT||0)>0&&P.rollDir?[q2(P.rollT),q2(P.rollDir.x),q2(P.rollDir.z)]:0;
+  p.cd=P.car?q2(clamp((P.car.hp||0)/(P.car.maxHp||(P.car.spec&&P.car.spec.hp)||100),0,1)):1;};}
+/* 주먹질·구르기는 시작할 때 바로 보내기 */
+{const _m=meleeStart;meleeStart=function(){const r=_m.apply(this,arguments);try{if(MPF.ref)mpSend(true);}catch(e){}return r;};}
+
+/* ---------- 자세 받기 ---------- */
+function remotePose(r,s,dt){
+  if(r.inCar||r.inAir||Array.isArray(s.ride)||!r.h||!r.h.g.visible)return;const g=r.h.g;
+  /* 들고 있는 총 */
+  const cw=typeof s.cw==='string'?s.cw:'fist';if(r.cw!==cw){r.cw=cw;if(r.gunM&&r.gunM.parent)r.gunM.parent.remove(r.gunM);r.gunM=null;
+    const G=GUN[cw];if(G&&G.g&&cw!=='fist'){const m=new THREE.Mesh(G.g,matGun);m.castShadow=true;r.h.handR.add(m);r.gunM=m;}}
+  const po=Array.isArray(s.po)&&s.po.length>=12&&s.po.every(v=>typeof v==='number'&&isFinite(v))?s.po:null;
+  /* 쓰러짐 */
+  if((po&&po[10])||s.dead){g.position.set(r.x,r.y+.18,r.z);g.rotation.y=r.hh;g.rotation.x+=(-Math.PI/2-g.rotation.x)*Math.min(1,dt*6);return;}
+  /* 구르기 */
+  const rl=Array.isArray(s.rl)&&s.rl.length>=3&&s.rl.every(v=>typeof v==='number'&&isFinite(v))?s.rl:null;
+  if(rl&&rl[0]>.05&&!(r.rollT>0)&&!(r.rollCd>0)){r.rollT=.6;r.rollH=Math.atan2(rl[1],rl[2]);r.rollCd=.7;}
+  r.rollCd=Math.max(0,(r.rollCd||0)-dt);
+  if(r.rollT>0){r.rollT=Math.max(0,r.rollT-dt);const k=r.rollT/.6,a=(1-k)*Math.PI*2,hy=.55;g.rotation.y=r.rollH;g.rotation.x=r.rollT>0?a:0;
+    g.position.set(r.x-Math.sin(r.rollH)*Math.sin(a)*hy,r.y+hy-Math.cos(a)*hy,r.z-Math.cos(r.rollH)*Math.sin(a)*hy);try{poseHuman(r.h,{spd:0,ph:0,crouch:1});}catch(e){}return;}
+  if(g.rotation.x!==0)g.rotation.x=0;
+  /* 주먹질 */
+  const pm=Array.isArray(s.pm)&&s.pm.length>=3&&s.pm.every(v=>typeof v==='number'&&isFinite(v))?s.pm:null;
+  if(pm&&pm[2]!==r.pmN){r.pmN=pm[2];r.melee={k:PO_PUNCH[pm[0]|0]||'jab',t:pm[1]};}
+  if(r.melee){r.melee.t+=dt;if(r.melee.t>.9)r.melee=null;}
+  if(!po)return;
+  const spd=r.spd||0;r.ph2=(r.ph2||0)+dt*Math.min(12,spd*1.6);
+  try{poseHuman(r.h,{air:!!po[0],vy:po[11],swim:!!po[1],swimSpd:po[1]?Math.min(1,spd/4):0,ph:r.ph2,spd:po[1]?0:spd,guard:po[2],punch:r.melee?{k:r.melee.k,t:r.melee.t}:null,aim:po[3],hold:cw!=='fist'?po[4]:0,long:!!po[5],pitch:po[6],crouch:po[7],reload:po[8],fwd:1,side:0});}catch(e){}
+  if(po[9]&&typeof pronePose==='function')try{pronePose(r.h,Math.min(1,spd/2));}catch(e){}}
+/* 친구 차 상태: 연기·불·검게 탐 */
+function remoteCarFx(r,s,dt){if(!r.car||!r.inCar)return;const cd=typeof s.cd==='number'&&isFinite(s.cd)?s.cd:1;
+  if(cd<=0.001){if(!r.car.userData.burnt){r.car.userData.burnt=1;r.car.traverse(m=>{if(m.material&&m.material!==matTrim)m.material=matBurnt;});}}
+  else if(r.car.userData.burnt){r.car.userData.burnt=0;}
+  r.fxT=(r.fxT||0)-dt;if(r.fxT>0||cd>.45)return;r.fxT=cd<.2?.08:.22;
+  try{emit(smoke,r.x,r.y+1.1,r.z,R(-.4,.4),R(1,2.2),R(-.4,.4),R(1,2),cd<.2?[.15,.15,.15]:[.55,.55,.55],-.1);if(cd<.2)emit(sparks,r.x,r.y+1,r.z,R(-1,1),R(1,3),R(-1,1),R(.3,.6),FIRE,1);}catch(e){}}
+
+/* ---------- 매 프레임 ---------- */
+{const _u=updateMP;updateMP=function(dt){const r0=_u(dt);if(!MPF.ref){if(EV.ref)evDetach();return r0;}
+  try{evAttach();evProjTick(dt);}catch(e){}
+  for(const[id,r]of MP.remotes){const s=MPF.peers.get(id)||{};try{remotePose(r,s,dt);}catch(e){}try{remoteCarFx(r,s,dt);}catch(e){}}
+  return r0;};}
+{const _l=mpLeave;mpLeave=function(){evDetach();return _l.apply(this,arguments);};}
+{const _d=mpDrop;mpDrop=function(id){const r=MP.remotes.get(id);if(r&&r.gunM&&r.gunM.parent)r.gunM.parent.remove(r.gunM);return _d(id);};}
 
 requestAnimationFrame(frame);
 })();
