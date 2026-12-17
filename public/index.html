@@ -9935,7 +9935,7 @@ function rideExit(msg){const R_=P.ride;if(!R_)return;P.ride=null;const rc=rideCa
 /* 타고 있는 동안: 좌석에 붙어 있고, 조준하면 창밖으로 */
 {const _u=updatePlayer;updatePlayer=function(dt){
   const R_=P.ride;if(!R_)return _u(dt);
-  const rc=MPF.ref?rideCar(R_.id):null;
+  const rc=(MPF.ref||R_.local)?rideCar(R_.id):null;
   if(!rc){R_.lost+=dt;if(R_.lost>1){rideExit('운전자가 내려서 같이 내렸어요.');return _u(dt);}}else R_.lost=0;
   P.ads=false;if(view==='fp')view='tp';
   const res=_u(dt);
@@ -9977,7 +9977,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261217-101415';
+const NB_BUILD='20261217-102847';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -10412,7 +10412,7 @@ function mpiPreset(){for(const[id,r]of MP.remotes){const v=MPF.peers.get(id);if(
   const a=r.air;if(a&&Array.isArray(v.a)&&v.a[0]===a.kind){a.x=v.a[1];a.y=v.a[2];a.z=v.a[3];a.yaw=v.a[4];a.pitch=v.a[5];a.roll=v.a[6];}}}
 
 /* ---------- 같이 탄 사람 화면: 운전자 차가 움직인 '같은 프레임'에 좌석으로 붙임 ---------- */
-function rideSnap(){const R_=P.ride;if(!R_||state!=='play'||!MPF.ref)return;const rc=rideCar(R_.id);if(!rc)return;
+function rideSnap(){const R_=P.ride;if(!R_||state!=='play'||(!MPF.ref&&!R_.local))return;const rc=rideCar(R_.id);if(!rc)return;
   const w=seatWorld(rc.x,rc.y,rc.z,rc.h,rc.len,rc.wid,R_.seat,rc.n),aim=(aiming||P.aimT>0)&&P.cur!=='fist'&&rc.len>0;
   P.x=w.x;P.z=w.z;P.y=w.y+(rc.len<0?0:.3);P.vy=0;
   const g=P.model&&P.model.g;if(g&&aim){g.position.set(w.x+w.ox*w.side*.85,w.y+.35,w.z+w.oz*w.side*.85);}}
@@ -10912,6 +10912,94 @@ devRun=function(raw){const s=(raw||'').trim();if(!s)return;
 {const _e=updateEnv;updateEnv=function(dt){const r=_e(dt);if(DEV.freezeH!=null&&!(typeof WS!=='undefined'&&WS.on))gameHour=DEV.freezeH;return r;};}
 /* 콘솔 안내 문구 */
 try{const hd=devCon.querySelector('div');if(hd)hd.innerHTML='🛠 개발자 콘솔 <span style="opacity:.6;font-weight:400">(하고 싶은 걸 그냥 말하세요 · Enter 실행 · Esc 닫기 · 「도움말」)</span>';devIn.placeholder='예: 돈 1억 주고 밤으로 바꿔줘';}catch(e){}
+
+/* ===== v132: 좌석 바꾸기(배그식 Ctrl+1~4) · 콘솔에서 아이템 주기/없애기 =====
+   - 차에 타 있을 때 Ctrl+숫자(또는 Shift+숫자)로 좌석 이동. 1 = 운전석
+     · 내 차: 운전석 ↔ 조수석·뒷좌석 (운전석을 비우면 차는 굴러가다 멈춤, 옆자리에서 창밖 사격 가능)
+     · 친구 차·친구 기체: 빈 자리로 이동
+   - 터치: 차 안에서 '💺 자리' 버튼으로 다음 자리
+   - 콘솔: "구급상자 10개 줘", "붕대 3개", "아이템 다 줘", "총 없애줘", "로켓 빼", "가방 비워", "주변 차 없애", "내 차 없애" … */
+
+/* ---------- 1) 좌석 ---------- */
+{const _rc=rideCar;rideCar=function(id){
+  if(id==='__local'){const R_=P.ride,c=R_&&R_.c;if(!c||c.dead||!cars.includes(c))return null;return{x:c.x,y:c.y||0,z:c.z,h:c.h,len:c.spec.len,wid:c.spec.wid,n:seatsOfKind(c.kind)};}
+  return _rc(id);};}
+function seatTaken(drvId,seat){if(!MPF.ref)return false;for(const k of Map.prototype.keys.call(MPF.peers)){const s=Map.prototype.get.call(MPF.peers,k);if(k!==MPF.uid&&s&&Array.isArray(s.ride)&&s.ride[0]===drvId&&(s.ride[1]|0)===seat)return true;}return false;}
+function seatName(i,n){return i===0?'운전석':i===1?'조수석':n>5?`${i+1}번 자리`:i<4?(i===2?'뒷좌석 왼쪽':'뒷좌석 오른쪽'):'뒷좌석 가운데';}
+function seatSwitch(num){if(state!=='play'||P.carAnim)return;const want=num-1;
+  if(P.ac){notify('조종 중에는 자리를 바꿀 수 없어요.',1.6);return;}
+  /* 내 차 운전 중 → 옆자리로 */
+  if(P.car&&!P.ride){const c=P.car,n=seatsOfKind(c.kind);if(want===0)return;
+    if(want>=n){notify(`이 차는 ${n}인승이에요.`,1.4);return;}if(seatTaken(MPF.uid,want)){notify('그 자리엔 친구가 앉아 있어요.',1.4);return;}
+    c.driver=null;c.leave=false;c.brake=false;try{if(dash.parent)dash.parent.remove(dash);}catch(e){}P.car=null;try{$('pad').classList.remove('incar');}catch(e){}
+    P.ride={id:'__local',seat:want,lost:0,view,local:true,c};if(P.model&&P.model.g)P.model.g.visible=false;
+    notify(`💺 ${seatName(want,n)}(으)로 이동 · 운전석이 비어 차는 서서히 멈춰요 · 조준하면 창밖 사격 · Ctrl+1 운전석`,2.6);try{mpSend(true);}catch(e){}return;}
+  if(!P.ride)return;const R_=P.ride,rc=rideCar(R_.id);if(!rc)return;
+  if(want===R_.seat)return;
+  if(want===0){if(R_.local){const c=R_.c;P.ride=null;c.driver='player';c.leave=false;try{seatPlayer(c);}catch(e){P.car=c;}notify('💺 운전석으로 이동',1.4);try{mpSend(true);}catch(e){}return;}
+    notify(rc.len<0?'조종석에는 친구가 있어요.':'운전석에는 친구가 있어요.',1.4);return;}
+  if(want>=rc.n){notify(`${rc.n}인승이라 그 자리는 없어요.`,1.4);return;}
+  const drv=R_.local?MPF.uid:R_.id;if(seatTaken(drv,want)){notify('그 자리엔 친구가 앉아 있어요.',1.4);return;}
+  R_.seat=want;notify('💺 '+(rc.len<0?(want+1)+'번 자리':seatName(want,rc.n))+'(으)로 이동',1.4);try{mpSend(true);}catch(e){}}
+addEventListener('keydown',e=>{if(e.repeat||state!=='play')return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+  const m=/^(?:Digit|Numpad)([1-9])$/.exec(e.code);if(!m||!(e.ctrlKey||e.shiftKey||e.altKey))return;if(!(P.car||P.ride))return;
+  e.preventDefault();e.stopImmediatePropagation();seatSwitch(+m[1]);},true);
+/* 터치 버튼 */
+const seatBtn=document.createElement('button');seatBtn.textContent='💺 자리';
+seatBtn.style.cssText='position:fixed;right:calc(env(safe-area-inset-right,0px) + 14px);top:46%;z-index:8;display:none;min-width:74px;height:46px;border-radius:13px;border:1px solid rgba(255,255,255,.5);background:rgba(30,40,60,.8);color:#fff;font:800 15px "Noto Sans KR",sans-serif;touch-action:none';
+seatBtn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
+  let cur=0,n=1;if(P.car){n=seatsOfKind(P.car.kind);}else if(P.ride){const rc=rideCar(P.ride.id);if(rc){n=rc.n;cur=P.ride.seat;}}
+  for(let k=1;k<=n;k++){const s=(cur+k)%n;if(s===0&&P.ride&&!P.ride.local)continue;const drv=P.ride?(P.ride.local?MPF.uid:P.ride.id):MPF.uid;if(s&&seatTaken(drv,s))continue;seatSwitch(s+1);break;}});
+document.body.appendChild(seatBtn);
+function seatBtnTick(){const show=typeof isTouch!=='undefined'&&isTouch&&state==='play'&&!P.ac&&(!!P.car||!!P.ride);const d=show?'block':'none';if(seatBtn.style.display!==d)seatBtn.style.display=d;}
+/* 내 차 옆자리에 있을 때: 친구들에게는 '내 차 + 내가 그 자리에 탐'으로 보냄 */
+{const _s=mpSend;mpSend=function(){const R_=P.ride;if(R_&&R_.local&&!P.car&&R_.c&&!R_.c.dead){P.car=R_.c;try{return _s.apply(this,arguments);}finally{P.car=null;}}return _s.apply(this,arguments);};}
+{const _x=mpExtra;mpExtra=function(p){_x(p);const R_=P.ride;if(R_&&R_.local)p.ride=[MPF.uid||'me',R_.seat];};}
+{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{seatBtnTick();const R_=P.ride;if(R_&&R_.local&&(!R_.c||R_.c.dead||!cars.includes(R_.c))&&state==='play')rideExit('차가 망가져서 내렸어요.');}catch(e){}};}
+
+/* ---------- 2) 콘솔: 아이템 · 없애기 ---------- */
+const NL_ITEM=[['medkit',['구급상자','구급 상자','메디킷','약상자','응급상자','응급키트']],['bandage',['붕대']],['painkiller',['진통제','약 ']],['adrenaline',['아드레날린','주사']],
+  ['energy',['에너지','드링크','음료']],['sandwich',['샌드위치','먹을 ?것','음식']],['water',['생수','물병','(^| )물 ']],['vest',['방탄조끼','조끼']],['scuba',['산소통','스쿠버']],
+  ['repairkit',['수리 ?키트','수리키트','수리도구','공구']],['fuel',['연료통','기름통','휴대용 ?연료']]];
+function nlItems(s){const got=[];for(const[k,ws]of NL_ITEM)if(ITEMS[k]&&ws.some(w=>new RegExp(w).test(s)))got.push(k);
+  for(const k in ITEMS)if(/^st\d/.test(k)&&ITEMS[k].n&&s.includes(ITEMS[k].n.toLowerCase())&&!got.some(g=>ITEMS[g].n===ITEMS[k].n||ITEMS[k].n.includes(ITEMS[g].n)||ITEMS[g].n.includes(ITEMS[k].n)))got.push(k);return got;}
+const NL_DEL=/(없애|없게|버려|버리|빼앗|뺏|치워|제거|삭제|지워|비워|압수|회수|빼 |빼줘|빼$|빼고|날려버|사라지게|안 ?보이게)/;
+function nlRemove(s,n){
+  /* 총 */
+  if(/(총|무기|weapon|gun)/.test(s)||NL_GUN.some(([k,ws])=>ws.some(w=>s.includes(w)))){
+    const pick_=[];for(const[k,ws]of NL_GUN)if(GUN[k]&&ws.some(w=>s.includes(w)))pick_.push(k);
+    if(!pick_.length||/(다|전부|모든|모두|싹|전체)/.test(s)&&/(총|무기)/.test(s)){for(const k of Object.keys(P.owned))if(k!=='fist')delete P.owned[k];P.ammo={};P.cur='fist';try{updateGunVis();}catch(e){}return'총 전부 없앰 (맨손)';}
+    for(const k of pick_){delete P.owned[k];delete P.ammo[k];}if(pick_.includes(P.cur))P.cur='fist';try{updateGunVis();}catch(e){}return pick_.map(k=>GUN[k].name).join(', ')+' 없앰';}
+  /* 아이템 · 가방 */
+  const it=nlItems(s);
+  if(/(가방|아이템|인벤)/.test(s)&&!it.length){P.inv={};return'가방 비움';}
+  if(it.length){const out=[];for(const k of it){const have=(P.inv&&P.inv[k])|0;const m=isFinite(n)&&n>0?Math.min(have,n):have;if(P.inv)P.inv[k]=have-m;if(P.inv&&P.inv[k]<=0)delete P.inv[k];out.push(`${ITEMS[k].n} ${m}개`);}return out.join(', ')+' 없앰';}
+  /* 탈것 */
+  if(/(내 ?차|이 ?차|타고 ?있는 ?차|지금 ?차)/.test(s)){const c=P.car||(P.ride&&P.ride.local&&P.ride.c);if(!c)return'지금 차에 타고 있지 않아요.';if(P.ride)rideExit();else{try{exitCar(true);}catch(e){}}
+    const i=cars.indexOf(c);if(i>=0){removeCar(i);}return'타고 있던 차 없앰';}
+  if(/(비행기|전투기|헬기|탱크|기체)/.test(s)){let k=0;for(const a of AIRS.slice())if(a!==P.ac&&Math.hypot(a.x-P.x,a.z-P.z)<(isFinite(n)?n:300)&&!a.baseKey){try{airRemove(a);k++;}catch(e){}}return`주변 기체 ${k}대 없앰`;}
+  if(/(차|자동차|차량|차들)/.test(s)){let k=0;const R0=isFinite(n)?n:150;for(let i=cars.length-1;i>=0;i--){const c=cars[i];if(c===P.car||(P.ride&&P.ride.c===c)||c.personal)continue;if(Math.hypot(c.x-P.x,c.z-P.z)<R0){removeCar(i);k++;}}return`주변 차 ${k}대 없앰`;}
+  if(/(동물|사슴|곰|멧돼지|토끼)/.test(s)&&typeof ANIMALS!=='undefined'){let k=0;for(let i=ANIMALS.length-1;i>=0;i--){const a=ANIMALS[i];try{scene.remove(a.g);}catch(e){}ANIMALS.splice(i,1);k++;}return`동물 ${k}마리 없앰`;}
+  return null;}
+function nlGiveItems(s,n){const it=nlItems(s);if(!it.length)return null;
+  const cnt=clamp(isFinite(n)&&n>0?Math.round(n):(/(많이|잔뜩|왕창|최대)/.test(s)?99:5),1,999);if(!P.inv)P.inv={};
+  for(const k of it)P.inv[k]=(P.inv[k]||0)+cnt;return it.map(k=>`${ITEMS[k].ic||''} ${ITEMS[k].n} ${cnt}개`).join(', ')+' 가방에 넣음 (휴대폰 → 가방)';}
+{const _o=nlOne;nlOne=function(raw){const s=' '+String(raw).toLowerCase().replace(/[!?.~]+/g,' ').replace(/\s+/g,' ').trim()+' ',n=nlNum(s);
+  /* 끄기류 (무적 없애줘 = 무적 끄기) 는 원래 처리로 */
+  if(NL_DEL.test(s)&&!/(무적|무한|경찰|수배|별|군인|특공대|사람|행인|시민|돈|현금|비행 ?모드|날기|시간|날씨| 비 | 비가|안개)/.test(s)){const r=nlRemove(s,n);if(r)return r;}
+  if(/(무적|무한)/.test(s)&&NL_DEL.test(s))return _o(raw+' 꺼');
+  /* 아이템 */
+  if(/(아이템|물건|소모품)/.test(s)&&/(다|전부|모든|모두|싹|종류별)/.test(s)&&!NL_DEL.test(s)){if(!P.inv)P.inv={};const cnt=clamp(isFinite(n)&&n>0?n:10,1,999);for(const k in ITEMS)if(!/^st\d/.test(k))P.inv[k]=(P.inv[k]||0)+cnt;return`모든 아이템 ${cnt}개씩 가방에 넣음`;}
+  {const it=nlItems(s);if(it.length&&/(써|쓰기|사용|먹어|마셔|먹기|마시기)/.test(s)){const k=it[0];if(!P.inv||!P.inv[k])P.inv=Object.assign(P.inv||{},{[k]:1});useItem(k);return ITEMS[k].n+' 사용';}}
+  if(!/(돈|현금|달러)/.test(s)){const r=nlGiveItems(s,n);if(r)return r;}
+  if(/(가방|인벤|아이템).*(뭐|보여|확인|알려|몇)/.test(s)){const ks=Object.keys(P.inv||{}).filter(k=>ITEMS[k]&&P.inv[k]>0);return ks.length?'가방: '+ks.map(k=>`${ITEMS[k].n}×${P.inv[k]}`).join(', '):'가방이 비어 있어요.';}
+  /* 좌석 */
+  {const m=s.match(/(\d)\s*(번)?\s*(자리|좌석|석)/);if(m&&(P.car||P.ride)){seatSwitch(+m[1]);return'자리 이동';}
+    if(/(운전석)/.test(s)&&(P.car||P.ride)){seatSwitch(1);return'운전석으로';}if(/(조수석)/.test(s)&&(P.car||P.ride)){seatSwitch(2);return'조수석으로';}}
+  return _o(raw);};}
+NL_HELP_X='\n아이템: 구급상자 10개 줘 · 붕대 3개 · 아이템 다 줘 · 가방에 뭐 있어\n없애기: 총 없애줘 · 로켓 빼 · 가방 비워 · 주변 차 없애 · 내 차 없애 · 무적 없애줘';
+var NL_HELP_X;
+{const _r=nlRunLocal;nlRunLocal=function(t){const r=_r(t);r.out=r.out.map(o=>o.startsWith('✔ 편하게 말하면')?o+NL_HELP_X+'\n좌석: 차에서 Ctrl+1~4 (PC 크롬은 Shift+1~4) · "조수석으로"':o);return r;};}
 
 requestAnimationFrame(frame);
 })();
