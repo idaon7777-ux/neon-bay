@@ -9977,7 +9977,7 @@ function rideMates(){const S=new Set();if(!P.ride)return S;S.add(P.ride.id);for(
 Object.assign(WNAME119,{gunac:'총',boomac:'폭발'});
 
 /* ===== v126: 기체 멀티 동기화 보강 · 다인승 기체 · 비상탈출 · 자유낙하/사각 낙하산 ===== */
-const NB_BUILD='20261217-131919';
+const NB_BUILD='20261221-130445';
 
 /* ---------- 0) 멀티 업데이트가 다른 기능 오류에 막히지 않게 + 버전 확인 ---------- */
 let MP_RAN=-1;
@@ -11139,6 +11139,7 @@ XP_NAME.cave='돌산 동굴';
 
 /* ---------- 3) 동굴 안: 어디가 바닥이고 어디가 벽인지 ---------- */
 function cvIn(p,x,y,z,pad){
+  if(p.k==='bx'){if(x<p.x0+pad||x>p.x1-pad||z<p.z0+pad||z>p.z1-pad)return null;if(y!==undefined&&(y<p.f-.6||y>p.f+p.h*.96))return null;return p.f;}
   if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1;const t=((x-p.ax)*dx+(z-p.az)*dz)/L2;if(t<0||t>1)return null;
     const px=p.ax+dx*t,pz=p.az+dz*t;if(Math.hypot(x-px,z-pz)>p.r-pad)return null;const f=p.af+(p.bf-p.af)*t;if(y!==undefined&&(y<f-.6||y>f+p.h*.96))return null;return f;}
   const ax=x-p.x,az=z-p.z,rx=p.rx-pad,rz=p.rz-pad;if(rx<=0||rz<=0||(ax*ax)/(rx*rx)+(az*az)/(rz*rz)>1)return null;if(y!==undefined&&(y<p.f-.6||y>p.f+p.h*.96))return null;return p.f;}
@@ -11147,12 +11148,13 @@ function cvBB(x,z){for(const b of CAVE.bbs)if(x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)ret
 function cvFloor(x,z,y){let best=null,bp=null;for(const p of CAVE.P){const f=cvIn(p,x,undefined,z,.55);if(f===null)continue;if(y!==undefined&&f>y+1.3)continue;if(best===null||f>best){best=f;bp=p;}}CAVE.lastP=bp;return best;}
 function cvNear(x,z,y){/* 벽 밖이면 가장 가까운 걸을 수 있는 곳 */let best=null;
   for(const p of CAVE.P){let qx,qz,f;
+    if(p.k==='bx'){qx=clamp(x,p.x0+.6,p.x1-.6);qz=clamp(z,p.z0+.6,p.z1-.6);f=p.f;if(y!==undefined&&Math.abs(f-y)>3)continue;const d=Math.hypot(qx-x,qz-z);if(!best||d<best.d)best={d,x:qx,z:qz,f};continue;}
     if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1;let t=clamp(((x-p.ax)*dx+(z-p.az)*dz)/L2,0,1);const px=p.ax+dx*t,pz=p.az+dz*t;let ox=x-px,oz=z-pz;const d=Math.hypot(ox,oz),R=p.r-.6;if(d>R){ox*=R/d;oz*=R/d;}qx=px+ox;qz=pz+oz;f=p.af+(p.bf-p.af)*t;}
     else{const ax=x-p.x,az=z-p.z,rx=p.rx-.6,rz=p.rz-.6,e=Math.sqrt((ax*ax)/(rx*rx)+(az*az)/(rz*rz));const k=e>1?1/e:1;qx=p.x+ax*k;qz=p.z+az*k;f=p.f;}
     if(y!==undefined&&Math.abs(f-y)>3)continue;const d=Math.hypot(qx-x,qz-z);if(!best||d<best.d)best={d,x:qx,z:qz,f};}
   return best;}
 function cvVol(x,y,z){for(const p of CAVE.P){const f=cvIn(p,x,undefined,z,.25);if(f!==null&&y>f+.15&&y<f+p.h*.92)return true;}return false;}
-function cvRoom(x,z,y){let r=null;for(const p of CAVE.chs){if(p.k!=='ch')continue;if(cvIn(p,x,y,z,0)!==null){r=p;break;}}return r;}
+function cvRoom(x,z,y){let r=null;for(const p of CAVE.chs){if(p.k!=='ch'&&p.k!=='bx')continue;if(cvIn(p,x,y,z,0)!==null){r=p;break;}}return r;}
 
 /* ---------- 4) 동굴 모양 만들기 ---------- */
 const CVM={rock:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,flatShading:true,side:THREE.DoubleSide}),
@@ -11189,7 +11191,7 @@ function cvRnd(seed){let t=seed>>>0;return()=>{t+=0x6D2B79F5;let r=Math.imul(t^t
 function cvAdd(geo,mat,x,y,z,o){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);if(o){if(o.rx!==undefined)m.rotation.x=o.rx;if(o.ry!==undefined)m.rotation.y=o.ry;if(o.rz!==undefined)m.rotation.z=o.rz;if(o.s)m.scale.set(o.s[0],o.s[1],o.s[2]);}CAVE.g.add(m);return m;}
 function cvMarker(type,x,z,y,label,extra){const g=new THREE.Group();const ring=new THREE.Mesh(markerRing,matMarker);ring.scale.setScalar(1.2);ring.position.y=.25;g.add(ring);const cone=new THREE.Mesh(markerCone,matMarker);cone.position.y=2.1;g.add(cone);
   g.position.set(x,y,z);CAVE.g.add(g);const mk=Object.assign({type,x,z,rad:1.2,label,g,cone,cave:true,y},extra||{});CAVE.mk.push(mk);return mk;}
-function cvCeil(p,x,z){/* 대략적인 천장 높이 */if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1,t=clamp(((x-p.ax)*dx+(z-p.az)*dz)/L2,0,1);return p.af+(p.bf-p.af)*t+p.h*.92;}
+function cvCeil(p,x,z){/* 대략적인 천장 높이 */if(p.k==='bx')return p.f+p.h-.05;if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1,t=clamp(((x-p.ax)*dx+(z-p.az)*dz)/L2,0,1);return p.af+(p.bf-p.af)*t+p.h*.92;}
   const e=Math.min(1,Math.hypot((x-p.x)/p.rx,(z-p.z)/p.rz));return p.f+p.h*.42+p.h*.55*Math.sqrt(1-e*e);}
 function cvRock(r,seed){const rn=cvRnd(seed|0),pos=[],idx=[],LA=6,LO=9;
   for(let i=0;i<=LA;i++){const a=i/LA*Math.PI;for(let j=0;j<LO;j++){const b=j/LO*6.2832,k=r*(.78+rn()*.38);pos.push(Math.sin(a)*Math.cos(b)*k,Math.cos(a)*k,Math.sin(a)*Math.sin(b)*k);}}
@@ -11201,15 +11203,15 @@ function cvPieceSDF(p,x,y,z){
   if(p.k==='sg'){const dx=p.bx-p.ax,dz=p.bz-p.az,L2=dx*dx+dz*dz||1,t=clamp(((x-p.ax)*dx+(z-p.az)*dz)/L2,0,1),px=p.ax+dx*t,pz=p.az+dz*t,f=p.af+(p.bf-p.af)*t;
     const u=Math.hypot(x-px,z-pz),hv=p.h*.5,cy=f+hv,e=Math.hypot(u/(p.r*1.05),(y-cy)/hv);return[Math.max((e-1)*Math.min(p.r,hv),f-y),f];}
   const cy=p.f+p.h*.42,ry=y>cy?p.h*.58:p.h*.42,e=Math.hypot((x-p.x)/p.rx,(y-cy)/ry,(z-p.z)/p.rz);return[Math.max((e-1)*Math.min(p.rx,p.rz,ry),p.f-y),p.f];}
-function cvBucket(){const B=new Map();for(const p of CAVE.P){const b=cvAABB(p);for(let i=Math.floor(b[0]/16);i<=Math.floor(b[3]/16);i++)for(let j=Math.floor(b[2]/16);j<=Math.floor(b[5]/16);j++){const k=i*100003+j;let a=B.get(k);if(!a){a=[];B.set(k,a);}a.push(p);}}return B;}
-function cvAABB(p){if(p.k==='sg'){const r=p.r*1.1+1.5;return[Math.min(p.ax,p.bx)-r,Math.min(p.af,p.bf)-1.5,Math.min(p.az,p.bz)-r,Math.max(p.ax,p.bx)+r,Math.max(p.af,p.bf)+p.h+1.5,Math.max(p.az,p.bz)+r];}
+function cvBucket(){const B=new Map();for(const p of CAVE.P){if(p.lab)continue;const b=cvAABB(p);for(let i=Math.floor(b[0]/16);i<=Math.floor(b[3]/16);i++)for(let j=Math.floor(b[2]/16);j<=Math.floor(b[5]/16);j++){const k=i*100003+j;let a=B.get(k);if(!a){a=[];B.set(k,a);}a.push(p);}}return B;}
+function cvAABB(p){if(p.k==='bx')return[p.x0-1.5,p.f-1.5,p.z0-1.5,p.x1+1.5,p.f+p.h+1.5,p.z1+1.5];if(p.k==='sg'){const r=p.r*1.1+1.5;return[Math.min(p.ax,p.bx)-r,Math.min(p.af,p.bf)-1.5,Math.min(p.az,p.bz)-r,Math.max(p.ax,p.bx)+r,Math.max(p.af,p.bf)+p.h+1.5,Math.max(p.az,p.bz)+r];}
   return[p.x-p.rx-1.5,p.f-1.5,p.z-p.rz-1.5,p.x+p.rx+1.5,p.f+p.h+1.5,p.z+p.rz+1.5];}
 function cvField(x,y,z,B){const a=B.get(Math.floor(x/16)*100003+Math.floor(z/16));if(!a)return 9;let d=9,f=-1e9;for(const p of a){const r=cvPieceSDF(p,x,y,z);if(r[0]<d+1.2){if(r[0]<d)f=r[1];d=smin(d,r[0],1.2);}}
   const w=clamp((y-f-.6)/1.6,0,1);return d+(cvNoise(x,y,z)*1.1+(vnoise(x*.55+y*.3,z*.55)-.5)*.5)*w;}
 function*cvSurfaceGen(){const C=1.25,B=cvBucket();const pos=[],nor=[],col=[],idx=[];
   const E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]],O=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]];
   /* 동굴망(돌산 동굴 / 폐광)마다 작은 숫자 배열 하나씩 — 메모리 적게 */
-  for(const bb of CAVE.bbs){const PS=CAVE.P.filter(p=>{const b=cvAABB(p),cx=(b[0]+b[3])/2,cz=(b[2]+b[5])/2;return cx>bb.x0&&cx<bb.x1&&cz>bb.z0&&cz<bb.z1;});if(!PS.length)continue;
+  for(const bb of CAVE.bbs){const PS=CAVE.P.filter(p=>{if(p.lab)return false;const b=cvAABB(p),cx=(b[0]+b[3])/2,cz=(b[2]+b[5])/2;return cx>bb.x0&&cx<bb.x1&&cz>bb.z0&&cz<bb.z1;});if(!PS.length)continue;
     let y0=1e9,y1=-1e9,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of PS){const b=cvAABB(p);x0=Math.min(x0,b[0]);y0=Math.min(y0,b[1]);z0=Math.min(z0,b[2]);x1=Math.max(x1,b[3]);y1=Math.max(y1,b[4]);z1=Math.max(z1,b[5]);}
     const I0=Math.floor(x0/C)-1,J0=Math.floor(y0/C)-1,K0=Math.floor(z0/C)-1,NI=Math.ceil(x1/C)-I0+2,NJ=Math.ceil(y1/C)-J0+2,NK=Math.ceil(z1/C)-K0+2,N=NI*NJ*NK;
     if(N>6e6)continue;
@@ -11237,7 +11239,7 @@ function cvSurface(){const J=cvSurfaceGen();let r;do{r=J.next();}while(!r.done);
 const CV_FLOOR=lin('#8c7f6c');
 function cvTorches(){const rnd=cvRnd(9001);const fl=new THREE.MeshBasicMaterial({color:lin('#ffb347')}),gl=new THREE.MeshBasicMaterial({color:lin('#ff9a2a'),transparent:true,opacity:.35,depthWrite:false}),moss=new THREE.MeshBasicMaterial({color:lin('#7dffb0')});
   const torch=(x,z,f,wx,wz,h)=>{const tx=x+wx,tz=z+wz,y=f+Math.min(2.3,h*.55);cvAdd(new THREE.CylinderGeometry(.05,.06,.55,5),CVM.wood,tx,y,tz,{rx:.35*Math.sign(wz||1)});cvAdd(new THREE.SphereGeometry(.13,8,6),fl,tx,y+.33,tz);cvAdd(new THREE.SphereGeometry(.38,8,6),gl,tx,y+.36,tz);CAVE.torches=(CAVE.torches||0)+1;};
-  for(const p of CAVE.segs){const dx=p.bx-p.ax,dz=p.bz-p.az,L=Math.hypot(dx,dz),px=-dz/L,pz=dx/L;let sd=1;
+  for(const p of CAVE.segs){if(p.lab)continue;const dx=p.bx-p.ax,dz=p.bz-p.az,L=Math.hypot(dx,dz),px=-dz/L,pz=dx/L;let sd=1;
     for(let d=3;d<L-2;d+=8){const t=d/L,x=p.ax+dx*t,z=p.az+dz*t,f=p.af+(p.bf-p.af)*t;torch(x,z,f,px*(p.r*.86)*sd,pz*(p.r*.86)*sd,p.h);sd=-sd;
       for(let m=0;m<3;m++){const o=(rnd()-.5)*p.r*.9;cvAdd(new THREE.CircleGeometry(.12+rnd()*.12,6),moss,x+px*o+(rnd()-.5)*2,f+.04,z+pz*o+(rnd()-.5)*2,{rx:-Math.PI/2});}}}
   for(const c of CAVE.chs){if(c.k!=='ch')continue;const n=Math.max(3,Math.round((c.rx+c.rz)/5));for(let i=0;i<n;i++){const q=i/n*6.2832+.3,x=c.x+Math.cos(q)*c.rx*.86,z=c.z+Math.sin(q)*c.rz*.86;torch(x,z,c.f,0,0,c.h);}}}
@@ -11297,7 +11299,7 @@ function cvBuild(){if(CAVE.built||!CAVE.P.length)return;CAVE.built=true;const g=
       add(2.6,.12,0,.8);add(1.6,.12,0,1.1);add(.7,.12,0,1.32);for(const x of[-.7,0,.7])add(.08,1.1,x,.2);for(let i=0;i<4;i++)add(.18,.3,-1.2+i*.8,-.6);
       cvMarker('xp_glyph',c.x,c.z,c.f,'오래된 벽화 살펴보기');}}
   /* 통로 곳곳 */
-  for(const p of CAVE.segs){if(p.mine)continue;const n=Math.floor(Math.hypot(p.bx-p.ax,p.bz-p.az)/6);for(let i=0;i<n;i++){const t=R(.1,.9),x=p.ax+(p.bx-p.ax)*t,z=p.az+(p.bz-p.az)*t,f=p.af+(p.bf-p.af)*t,L=R(.8,2);
+  for(const p of CAVE.segs){if(p.mine||p.lab)continue;const n=Math.floor(Math.hypot(p.bx-p.ax,p.bz-p.az)/6);for(let i=0;i<n;i++){const t=R(.1,.9),x=p.ax+(p.bx-p.ax)*t,z=p.az+(p.bz-p.az)*t,f=p.af+(p.bf-p.af)*t,L=R(.8,2);
       if(rnd()<.5)cvAdd(new THREE.CylinderGeometry(R(.15,.3),.04,L*.7,6),CVM.stal,x+R(-1,1),f+p.h*.88-L*.35,z+R(-1,1));else cvAdd(cvRock(R(.3,.7),rnd()*1e4),CVM.dark,x+R(-1.2,1.2),f+.15,z+R(-1.2,1.2),{s:[1,.6,1]});}if(rnd()<.6)ore(p,1,rnd()<.5?CVM.blue:CVM.ruby);}
   /* 입구: 바위로 감싼 굴 입구 + 광산 입구는 나무 틀 */
   for(const e of CAVE.ents){const ry=Math.atan2(e.x-e.ix,e.z-e.iz),px=Math.cos(ry),pz=-Math.sin(ry);
@@ -11312,7 +11314,7 @@ function cvBuild(){if(CAVE.built||!CAVE.P.length)return;CAVE.built=true;const g=
   const G=P.gifts||(P.gifts={});const spots=[['crystal',.3,.2],['crystal',-.4,-.3],['big',.5,-.4],['river',-.5,.3],['bones',.2,-.3],['grotto',0,.2]];
   spots.forEach(([id,ox,oz],i)=>{if((G.xp_cc|0)&1<<i)return;const c=ch(id);if(!c)return;const x=c.x+ox*c.rx,z=c.z+oz*c.rz,y=c.f+1.3;const m=cvAdd(XG.oct,XM.cr[0],x,y,z);m.userData.xb=y;m.userData.xx=x;m.userData.xz=z;XPL.cm[i]=m;});
   /* 내 손전등 */
-  const L=CAVE.light=new THREE.PointLight(0xffe2b8,0,48,1.1);scene.add(L);
+  cvLight();
   /* 길 밝히기: 모든 통로·방에 벽 횃불, 바닥 쪽 빛나는 이끼 */
   cvTorches();}
 /* 지표면 구멍: 입구 경사로 위 지형 삼각형을 지움 */
@@ -11327,6 +11329,7 @@ function cvHole(ch){if(!CAVE.P.length)return;const x0=ch.cx*CH,z0=ch.cz*CH;let n
 {const _g=groundY;groundY=function(x,z,y){const g=_g(x,z,y);if(!CAVE.P.length||!cvBB(x,z))return g;
   if(y===undefined){if(CAVE.in&&Math.abs(x-P.x)<.01&&Math.abs(z-P.z)<.01)y=P.y;else return g;}
   if(!(CAVE.in||y<g-1.2))return g;
+  if(CAVE.in&&CAVE.mesh&&!cvLabAt(x,z,y)){const s=cvFloorSDF(x,z,y);if(s!==null)return s;}
   const f=cvFloor(x,z,y);if(f!==null)return f;if(!CAVE.in)return g;const q=cvNear(x,z,y);return q?q.f:g;};}
 {const _fc=forCols;forCols=function(x,z,fn){if(CAVE.in&&cvBB(x,z))return false;return _fc(x,z,fn);};}
 
@@ -11336,11 +11339,23 @@ function cvEnterCheck(){if(!CAVE.P.length||state!=='play'||P.car||P.ac||P.ride||
       if(Math.abs(P.y-f)<1.4&&f<surf+.2){CAVE.in=true;cvMarkers(true);if(!(P.gifts||{}).xp_seen_cave){const G=P.gifts||(P.gifts={});G.xp_seen_cave=1;P.money+=2000;notify('🗺️ 새로운 장소 발견: 돌산 동굴 (+$2,000) · 안이 어두워요. 손전등을 켰어요',3.4);try{xpCheckAll();saveGame(true);}catch(e){}}break;}}}
   else{const f=cvFloor(P.x,P.z,P.y);const surf=mtnH(P.x,P.z);if(f===null||(f>=surf-.25&&CAVE.lastP&&CAVE.lastP.ent)){if(P.y>=surf-.4){CAVE.in=false;cvMarkers(false);}}}}
 function cvMarkers(on){for(const m of CAVE.mk){const i=markers.indexOf(m);if(on&&i<0)markers.push(m);if(!on&&i>=0)markers.splice(i,1);}}
-function cvContain(){if(!CAVE.in)return;let f=cvFloor(P.x,P.z,P.y);
+function cvLight(){if(!CAVE.light){CAVE.light=new THREE.PointLight(0xffe2b8,0,48,1.1);scene.add(CAVE.light);}}
+function cvLabAt(x,z,y){for(const p of CAVE.P)if(p.lab&&cvIn(p,x,y,z,.2)!==null)return p;return null;}
+/* 보이는 동굴 벽·바닥과 똑같이: 거리장으로 바닥 찾기·벽 막기 */
+function cvFloorSDF(x,z,y){const B=CAVE.B||(CAVE.B=cvBucket());let prev=cvField(x,y+1.25,z,B);if(prev>=0)return null;
+  for(let yy=y+1.1;yy>y-6;yy-=.15){const v=cvField(x,yy,z,B);if(v>=0){/* 경계 다듬기 */let lo=yy,hi=yy+.15;for(let k=0;k<4;k++){const m=(lo+hi)/2;if(cvField(x,m,z,B)>=0)lo=m;else hi=m;}return(lo+hi)/2;}prev=v;}return null;}
+function cvSolidAt(x,y,z){const B=CAVE.B||(CAVE.B=cvBucket());return cvField(x,y+1,z,B)>-.22||cvField(x,y+1.7,z,B)>-.1;}
+function cvContain(){if(!CAVE.in)return;
+  if(CAVE.mesh&&!cvLabAt(P.x,P.z,P.y)&&CAVE.px!==undefined){
+    if(cvSolidAt(P.x,P.y,P.z)){const nx=P.x,nz=P.z;if(!cvSolidAt(nx,P.y,CAVE.pz)){P.z=CAVE.pz;}else if(!cvSolidAt(CAVE.px,P.y,nz)){P.x=CAVE.px;}else{P.x=CAVE.px;P.z=CAVE.pz;}}
+    for(const o of CAVE.obs){const dx=P.x-o.x,dz=P.z-o.z,d=Math.hypot(dx,dz),r=o.r+.35;if(d<r&&!o.water&&d>1e-3){P.x=o.x+dx/d*r;P.z=o.z+dz/d*r;}}
+    const f=cvFloorSDF(P.x,P.z,P.y);if(f!==null){if(P.y<f){P.y=f;if(P.vy<0)P.vy=0;}}else{const q=cvNear(P.x,P.z,P.y);if(q&&cvFloor(P.x,P.z,P.y)===null){P.x=q.x;P.z=q.z;if(P.y<q.f)P.y=q.f;}}
+    const B=CAVE.B;if(cvField(P.x,P.y+1.85,P.z,B)>0&&P.vy>0)P.vy=0;return;}
+  let f=cvFloor(P.x,P.z,P.y);
   if(f===null){const q=cvNear(P.x,P.z,P.y);if(q){P.x=q.x;P.z=q.z;f=q.f;}}
   for(const o of CAVE.obs){const dx=P.x-o.x,dz=P.z-o.z,d=Math.hypot(dx,dz),r=o.r+.35;if(d<r&&!o.water){if(d>1e-3){P.x=o.x+dx/d*r;P.z=o.z+dz/d*r;}}}
   if(f!==null){if(P.y<f){P.y=f;if(P.vy<0)P.vy=0;}const p=CAVE.lastP;if(p){const c=cvCeil(p,P.x,P.z)-1.85;if(P.y>c){P.y=Math.max(f,c);if(P.vy>0)P.vy=0;}}}}
-{const _u=updatePlayer;updatePlayer=function(dt){if(CAVE.K&&Math.hypot(P.x-CAVE.K.x,P.z-CAVE.K.z)<480)cvBuild();if(CAVE.job)cvJobStep(CAVE.in);cvEnterCheck();const r=_u(dt);try{cvContain();cvEnterCheck();}catch(e){}return r;};}
+{const _u=updatePlayer;updatePlayer=function(dt){if(CAVE.K&&Math.hypot(P.x-CAVE.K.x,P.z-CAVE.K.z)<480)cvBuild();if(CAVE.job)cvJobStep(CAVE.in);cvEnterCheck();CAVE.px=P.x;CAVE.pz=P.z;const r=_u(dt);try{cvContain();cvEnterCheck();}catch(e){}return r;};}
 /* 카메라: 동굴 안에서는 벽 안쪽으로 */
 {const _c=updateCamera;updateCamera=function(dt){const r=_c.apply(this,arguments);if(!CAVE.in||P.car||view==='fp')return r;
   const hx=P.x,hy=P.y+1.55,hz=P.z,cp=Math.cos(camPitch),dx=Math.sin(camYaw)*cp,dy=Math.sin(camPitch),dz=Math.cos(camYaw)*cp,dist=3.4;let s=1;
@@ -11605,6 +11620,305 @@ function remoteCarFx(r,s,dt){if(!r.car||!r.inCar)return;const cd=typeof s.cd==='
   return r0;};}
 {const _l=mpLeave;mpLeave=function(){evDetach();return _l.apply(this,arguments);};}
 {const _d=mpDrop;mpDrop=function(id){const r=MP.remotes.get(id);if(r&&r.gunM&&r.gunM.parent)r.gunM.parent.remove(r.gunM);return _d(id);};}
+
+/* ===== v140: 회복템 휠 · 컷신(UFO 납치 스토리) · 빅풋 · 폐건물 비밀 연구소 ===== */
+
+/* ================= 1) 회복템 버튼 + 휠 (무기처럼 길게 눌러 드래그) ================= */
+const HEAL_ORDER=['medkit','bandage','painkiller','adrenaline','energy','sandwich','water','vest'];
+let HW={open:false,sel:null,last:'bandage',ptr:null,x:0,y:0,timer:null,vec:{x:0,y:0}};
+{const st=document.createElement('style');st.textContent=`
+#iwheel{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,8,14,.38);-webkit-backdrop-filter:blur(7px) saturate(.6);backdrop-filter:blur(7px) saturate(.6);z-index:5}
+#iwheel .wslot b{font-size:13px}#iwheel .wcenter b{font-size:19px}
+#bItem{right:156px;bottom:164px;width:62px;height:62px;font-size:12px;line-height:1.15;text-align:center;border-color:rgba(120,255,160,.6)}
+.incar #bItem{display:none}
+#cine{position:fixed;inset:0;z-index:90;pointer-events:none;display:none}
+#cine .bar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
+#cine .top{top:0}#cine .bot{bottom:0}#cine.on .bar{height:12vh}
+#cine .sub{position:absolute;left:50%;bottom:calc(12vh + 22px);transform:translateX(-50%);max-width:min(86vw,820px);text-align:center;font:700 clamp(16px,2.6vw,24px)/1.45 "Noto Sans KR",system-ui,sans-serif;color:#fff;text-shadow:0 2px 6px #000,0 0 18px #000;opacity:0;transition:opacity .35s;white-space:pre-line}
+#cine .sub.show{opacity:1}#cine .who{color:#9dffb0}
+#cine .skip{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:calc(12vh + 12px);pointer-events:auto;font:800 14px "Noto Sans KR",sans-serif;color:#fff;background:#0009;border:1px solid #fff6;border-radius:10px;padding:8px 13px}
+#cine .flash{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .25s}
+body.cineOn #pad,body.cineOn #joy,body.cineOn #weap,body.cineOn #money,body.cineOn #stars,body.cineOn #clock,body.cineOn #speedo,body.cineOn #notify,body.cineOn #mpLog,body.cineOn #chatBtn,body.cineOn #seatBtn,body.cineOn .mmw,body.cineOn #cross{visibility:hidden!important}`;document.head.appendChild(st);}
+const iwheel=document.createElement('div');iwheel.id='iwheel';iwheel.hidden=true;iwheel.innerHTML='<div class="wring" id="iwring"></div><div class="wcenter" id="iwcenter"></div>';(document.getElementById('game')||document.body).appendChild(iwheel);
+const bItem=document.createElement('button');bItem.className='tb';bItem.id='bItem';bItem.setAttribute('aria-label','회복템');$('pad').appendChild(bItem);
+function healCnt(k){return(P.inv&&P.inv[k])|0;}
+function healBtnLabel(){const k=healCnt(HW.last)?HW.last:HEAL_ORDER.find(k=>healCnt(k))||HW.last;const it=ITEMS[k];bItem.innerHTML=`${it.ic}<br>${healCnt(k)?'×'+healCnt(k):'회복'}`;}
+function buildIWheel(){const n=HEAL_ORDER.length;$('iwring').innerHTML=HEAL_ORDER.map((k,i)=>{const a=-Math.PI/2+i*2*Math.PI/n,x=50+Math.cos(a)*39,y=50+Math.sin(a)*39,c=healCnt(k);
+    return`<button class="wslot${c?'':' off'}${k===HW.sel?' sel':''}" data-i="${k}" style="left:${x}%;top:${y}%"><b>${ITEMS[k].ic} ${ITEMS[k].n}</b><small>${c?'× '+c:'없음'}</small></button>`;}).join('');
+  const k=HW.sel,it=k&&ITEMS[k];$('iwcenter').innerHTML=it?`<small>회복템</small><b>${it.ic} ${it.n}</b><span>${it.d}</span><span>체력 ${Math.round(P.hp)} · 방어 ${Math.round(P.armor||0)}</span>`:'<small>회복템</small><b>가방이 비었어요</b><span>약국·병원·상점에서 사요</span>';}
+function openIWheel(){if(HW.open||state!=='play'||P.car||P.carAnim||(typeof wheelOpen!=='undefined'&&wheelOpen))return;HW.open=true;HW.sel=healCnt(HW.last)?HW.last:(HEAL_ORDER.find(k=>healCnt(k))||null);HW.vec={x:0,y:0};buildIWheel();iwheel.hidden=false;fireHeld=false;try{tone(500,640,.06,.05);}catch(e){}}
+function closeIWheel(apply){if(!HW.open)return;HW.open=false;iwheel.hidden=true;if(apply&&HW.sel)healUse(HW.sel);}
+function iwheelPick(dx,dy){if(Math.hypot(dx,dy)<14)return;const a=Math.atan2(dy,dx),n=HEAL_ORDER.length;let best=null,bd=9;
+  HEAL_ORDER.forEach((k,i)=>{const dd=Math.abs(angDiff(a,-Math.PI/2+i*2*Math.PI/n));if(dd<bd&&healCnt(k)){bd=dd;best=k;}});if(best&&best!==HW.sel){HW.sel=best;buildIWheel();try{tone(800,820,.03,.04);}catch(e){}}}
+function healUse(k){if(!healCnt(k)){notify(`${ITEMS[k].n}이(가) 없어요.`,1.4);return;}
+  if(k==='vest'&&(P.armor||0)>=100){notify('방어력이 이미 가득이에요.',1.3);return;}
+  if(k!=='vest'&&k!=='energy'&&k!=='adrenaline'&&P.hp>=100){notify('체력이 이미 가득이에요.',1.3);return;}
+  HW.last=k;useItem(k);healBtnLabel();}
+iwheel.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b&&healCnt(b.dataset.i)){HW.sel=b.dataset.i;closeIWheel(true);}else if(e.target.id==='iwheel')closeIWheel(false);});
+bItem.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(state!=='play')return;HW.ptr=e.pointerId;HW.x=e.clientX;HW.y=e.clientY;clearTimeout(HW.timer);HW.timer=setTimeout(()=>{HW.timer=null;openIWheel();},240);});
+addEventListener('pointermove',e=>{if(HW.open&&e.pointerId===HW.ptr)iwheelPick((e.clientX-HW.x)*2.4,(e.clientY-HW.y)*2.4);});
+const hwEnd=e=>{if(e.pointerId!==HW.ptr)return;HW.ptr=null;if(HW.open)closeIWheel(true);else if(HW.timer){clearTimeout(HW.timer);HW.timer=null;if(state==='play')healUse(healCnt(HW.last)?HW.last:(HEAL_ORDER.find(k=>healCnt(k))||HW.last));}};
+addEventListener('pointerup',hwEnd);addEventListener('pointercancel',hwEnd);
+/* PC: H 짧게 = 마지막 회복템 바로 사용, 길게 = 휠 (마우스로 고르기) */
+let hKeyT=null;
+addEventListener('keydown',e=>{if(e.code!=='KeyH'||e.repeat||state!=='play')return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;hKeyT=setTimeout(()=>{hKeyT=null;openIWheel();},220);},true);
+addEventListener('keyup',e=>{if(e.code!=='KeyH')return;if(HW.open)closeIWheel(true);else if(hKeyT){clearTimeout(hKeyT);hKeyT=null;if(state==='play')healUse(healCnt(HW.last)?HW.last:(HEAL_ORDER.find(k=>healCnt(k))||HW.last));}},true);
+addEventListener('mousemove',e=>{if(HW.open){HW.vec.x=clamp(HW.vec.x+e.movementX,-80,80);HW.vec.y=clamp(HW.vec.y+e.movementY,-80,80);iwheelPick(HW.vec.x,HW.vec.y);}});
+setInterval(()=>{try{healBtnLabel();}catch(e){}},700);healBtnLabel();
+
+/* ================= 2) 컷신 시스템 ================= */
+const CINE={on:false,shots:null,i:0,t:0,done:null,el:null,sub:null,cur:-1};
+{const el=document.createElement('div');el.id='cine';el.innerHTML='<div class="bar top"></div><div class="bar bot"></div><div class="flash"></div><div class="sub"></div><button class="skip">건너뛰기 ▶▶</button>';document.body.appendChild(el);CINE.el=el;CINE.sub=el.querySelector('.sub');
+  el.querySelector('.skip').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cineSkip();});}
+function cineFlash(a){const f=CINE.el.querySelector('.flash');f.style.opacity=a;}
+function cineStart(shots,done){CINE.on=true;CINE.shots=shots;CINE.i=0;CINE.t=0;CINE.done=done;CINE.cur=-1;CINE.el.style.display='block';setTimeout(()=>CINE.el.classList.add('on'),30);document.body.classList.add('cineOn');
+  fireHeld=false;aiming=false;try{for(const k in keys)keys[k]=false;}catch(e){}if(HW.open)closeIWheel(false);}
+function cineEnd(){if(!CINE.on)return;CINE.on=false;CINE.el.classList.remove('on');CINE.sub.classList.remove('show');cineFlash(0);setTimeout(()=>{if(!CINE.on)CINE.el.style.display='none';},650);document.body.classList.remove('cineOn');
+  const d=CINE.done;CINE.done=null;CINE.shots=null;if(d)try{d();}catch(e){}}
+function cineSkip(){if(!CINE.on)return;const S=CINE.shots;for(let i=CINE.i;i<S.length;i++){if(S[i].onSkip)try{S[i].onSkip();}catch(e){}}cineEnd();}
+function cineSub(txt){if(!txt){CINE.sub.classList.remove('show');return;}CINE.sub.innerHTML='';const m=String(txt).match(/^「?([^」:：]{1,8})[:：]\s*(.*)$/);
+  if(m){const w=document.createElement('span');w.className='who';w.textContent=m[1]+': ';CINE.sub.appendChild(w);CINE.sub.appendChild(document.createTextNode(m[2]));}else CINE.sub.textContent=txt;CINE.sub.classList.add('show');}
+function cineTick(dt){if(!CINE.on)return;const S=CINE.shots;let s=S[CINE.i];if(!s){cineEnd();return;}
+  if(CINE.cur!==CINE.i){CINE.cur=CINE.i;if(s.start)try{s.start();}catch(e){}cineSub(s.sub||'');}
+  CINE.t+=dt;const k=clamp(CINE.t/s.dur,0,1);if(s.tick)try{s.tick(k,dt);}catch(e){}
+  if(CINE.t>=s.dur){if(s.end)try{s.end();}catch(e){}CINE.i++;CINE.t=0;if(CINE.i>=S.length)cineEnd();}}
+function cineCam(){if(!CINE.on)return;const s=CINE.shots&&CINE.shots[CINE.i];if(!s||!s.cam)return;const k=clamp(CINE.t/s.dur,0,1);const c=s.cam(k);if(!c)return;
+  camera.up.set(0,1,0);camera.position.set(c[0],c[1],c[2]);camera.lookAt(c[3],c[4],c[5]);}
+{const _c=updateCamera;updateCamera=function(dt){const r=_c.apply(this,arguments);try{cineCam();}catch(e){}return r;};}
+{const _u=updatePlayer;updatePlayer=function(dt){if(CINE.on){try{cineTick(dt);}catch(e){cineEnd();}if(typeof ABD!=='undefined'&&ABD)return _u(dt);P.vy=0;return;}return _u(dt);};}
+{const _h=hurt;hurt=function(n){if(CINE.on)return;return _h.apply(this,arguments);};}
+addEventListener('keydown',e=>{if(!CINE.on)return;if(e.code==='Escape'||e.code==='Enter'||e.code==='Space'){cineSkip();}e.preventDefault();e.stopImmediatePropagation();},true);
+/* 외계 우주선 안 (하늘 높이 숨겨 둔 무대) */
+const SET={g:null,x:0,y:0,z:0,aliens:[]};
+function setBuild(){if(SET.g)return;const g=new THREE.Group();SET.x=MTNX;SET.y=2600;SET.z=MTNZ;g.position.set(SET.x,SET.y,SET.z);scene.add(g);SET.g=g;
+  const wall=new THREE.Mesh(new THREE.SphereGeometry(10,32,18),new THREE.MeshBasicMaterial({color:lin('#132a24'),side:THREE.BackSide,fog:false}));wall.scale.set(1,.5,1);g.add(wall);
+  const fl=new THREE.Mesh(new THREE.CircleGeometry(9.6,40),new THREE.MeshBasicMaterial({color:lin('#0d1a17'),fog:false}));fl.rotation.x=-Math.PI/2;fl.position.y=-.02;g.add(fl);
+  for(let i=0;i<16;i++){const q=i/16*6.2832,m=new THREE.Mesh(new THREE.BoxGeometry(.25,2.6,.08),new THREE.MeshBasicMaterial({color:lin(i%2?'#5dff9a':'#3dfff0'),fog:false}));m.position.set(Math.cos(q)*9.2,2.2,Math.sin(q)*9.2);m.lookAt(0,2.2,0);g.add(m);}
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(3,.12,8,40),new THREE.MeshBasicMaterial({color:lin('#9dffb0'),fog:false}));ring.rotation.x=Math.PI/2;ring.position.y=4.6;g.add(ring);SET.ring=ring;
+  const tb=new THREE.Mesh(new THREE.BoxGeometry(1.4,.9,2.6),new THREE.MeshStandardMaterial({color:lin('#9aa4ad'),metalness:.8,roughness:.3}));tb.position.y=.45;g.add(tb);
+  const lamp=new THREE.Mesh(new THREE.CircleGeometry(1.2,24),new THREE.MeshBasicMaterial({color:lin('#eaffef'),fog:false,side:THREE.DoubleSide}));lamp.rotation.x=Math.PI/2;lamp.position.y=4.5;g.add(lamp);
+  const skin=new THREE.MeshStandardMaterial({color:lin('#9aa59f'),roughness:.55}),eye=new THREE.MeshBasicMaterial({color:lin('#050608')});
+  for(const[ax,az,ry]of[[-1.6,.4,1.4],[1.6,-.3,-1.6],[.2,2,3.1]]){const a=new THREE.Group();a.position.set(ax,0,az);a.rotation.y=ry;
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,1.05,10),skin);body.position.y=.95;a.add(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),skin);head.scale.set(1,1.3,1.05);head.position.y=1.78;a.add(head);
+    for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),eye);e.scale.set(1,.55,.4);e.position.set(s*.13,1.78,.3);e.rotation.z=s*.45;a.add(e);
+      const arm=new THREE.Mesh(new THREE.CylinderGeometry(.045,.035,.9,6),skin);arm.position.set(s*.27,1.05,.08);arm.rotation.z=s*.12;a.add(arm);
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(.07,.05,.5,6),skin);leg.position.set(s*.1,.25,0);a.add(leg);}
+    g.add(a);SET.aliens.push(a);}
+  const dev=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),new THREE.MeshBasicMaterial({color:lin('#5dff9a'),fog:false}));dev.position.set(-.9,1.2,.3);g.add(dev);SET.dev=dev;}
+function setShow(on){if(!SET.g)setBuild();SET.g.visible=on;const m=P.model&&P.model.g;if(on&&m){m.visible=true;m.position.set(SET.x,SET.y+1.0,SET.z);m.rotation.set(-Math.PI/2,0,0);try{poseHuman(P.model,{spd:0,hold:0});}catch(e){}}if(!on&&m)m.rotation.set(0,m.rotation.y,0);}
+function setTick(k,dt){if(!SET.g)return;SET.ring.rotation.z+=dt*.8;SET.aliens.forEach((a,i)=>{a.children[1].rotation.z=Math.sin(time*1.3+i)*.08;});const m=P.model&&P.model.g;if(m){m.position.set(SET.x,SET.y+1.0,SET.z);m.rotation.set(-Math.PI/2,0,0);}}
+const SETW=(x,y,z)=>[SET.x+x,SET.y+y,SET.z+z];
+function setShots(long){const sh=[];
+  const inside=(dur,sub,cam,extra)=>Object.assign({dur,sub,cam,start(){setShow(true);},tick:setTick},extra||{});
+  sh.push(inside(3.4,'…눈을 떠 보니, 낯선 방이었다.',k=>{const a=SETW(4-k*1.2,3.2-k*.6,3.5),b=SETW(0,1,0);return[...a,...b];},{start(){setShow(true);cineFlash(0);}}));
+  sh.push(inside(3.6,'회색 피부의 존재들이 나를 내려다보고 있었다.',k=>{const q=.8+k*1.4;const a=SETW(Math.cos(q)*3.4,1.9,Math.sin(q)*3.4),b=SETW(0,1.4,0);return[...a,...b];}));
+  if(long){
+    sh.push(inside(3.6,'외계인: …표본 7번. 다시 왔군.',k=>{const a=SETW(-.6,2.1,2.4),b=SETW(-1.6,1.8,.4);return[...a,...b];}));
+    sh.push(inside(4.2,'외계인: 너희 정부는 우리 동료를 산기슭 폐건물 아래 연구소에 가두었다.',k=>{const a=SETW(2.6,1.9,-1.8+k*.4),b=SETW(1.6,1.75,-.3);return[...a,...b];}));
+    sh.push(inside(4,'외계인: 그를 꺼내 줘. 보답은 하겠다.',k=>{const a=SETW(.4,1.9,4.2-k*1.4),b=SETW(.2,1.75,2);return[...a,...b];}));
+  }else sh.push(inside(3.4,'외계인: 조사 완료. …돌려보내라.',k=>{const a=SETW(-.6,2.1,2.4),b=SETW(-1.6,1.8,.4);return[...a,...b];}));
+  sh.push(inside(1.8,long?'외계인의 손에서 녹색 빛이 번쩍였다 — 머릿속에 지도 한 장이 새겨졌다.':'눈앞이 하얗게 번쩍였다.',k=>{const a=SETW(-1.2,1.6,1.2),b=SETW(-.9,1.2,.3);return[...a,...b];},{tick(k,dt){setTick(k,dt);SET.dev.scale.setScalar(1+k*6);cineFlash(k);},end(){cineFlash(1);setShow(false);SET.dev.scale.setScalar(1);}}));
+  return sh;}
+
+/* ---- 모선 광선 납치: 떠오를 때부터 영화처럼 ---- */
+{const _as=abdStart;abdStart=function(){_as.apply(this,arguments);
+  cineStart([{dur:16,sub:'갑자기 주변이 조용해졌다… 녹색 빛이 몸을 감싸더니, 발이 땅에서 떨어졌다.',cam:k=>{const q=time*.25;return[P.x+Math.cos(q)*9,P.y-2+k*3,P.z+Math.sin(q)*9,P.x,P.y+1.2,P.z];}}],null);};}
+{const _ae=abdEnd;abdEnd=function(){const run=()=>{_ae.apply(this,arguments);cineFlash(0);};
+  const G=P.gifts||(P.gifts={});ABD=null;P.vy=0;
+  const shots=setShots(false);shots.push({dur:2.6,sub:'정신을 차려 보니… 하늘에서 떨어지고 있었다!',start(){cineFlash(0);run();},cam:k=>[P.x+6,P.y+3,P.z+6,P.x,P.y,P.z]});
+  if(CINE.on){CINE.shots=shots;CINE.i=0;CINE.t=0;CINE.cur=-1;CINE.done=null;}else cineStart(shots,null);
+  shots.forEach(s=>{if(!s.onSkip)s.onSkip=()=>{};});shots[shots.length-1].onSkip=()=>{if(!P.sky){setShow(false);run();}};};}
+
+/* ---- 이스터에그: 새벽 3시대에 산 정상에서 하늘을 3초 올려다보면 ---- */
+const EGG={look:0,ufo:null,cdDay:-1};
+function eggUfo(){if(EGG.ufo)return EGG.ufo;const g=new THREE.Group();const h=new THREE.Mesh(new THREE.SphereGeometry(9,32,10),new THREE.MeshStandardMaterial({color:lin('#b8c2cc'),metalness:.8,roughness:.25,flatShading:true}));h.scale.set(1,.22,1);g.add(h);
+  const d=new THREE.Mesh(new THREE.SphereGeometry(3.4,20,10,0,6.2832,0,Math.PI/2),new THREE.MeshStandardMaterial({color:lin('#7fe8ff'),transparent:true,opacity:.6,metalness:.2,roughness:.05}));d.position.y=1.4;g.add(d);
+  for(let i=0;i<12;i++){const q=i/12*6.2832,m=new THREE.Mesh(new THREE.SphereGeometry(.4,8,6),new THREE.MeshBasicMaterial({color:lin(i%2?'#ff4a6a':'#7dff6a'),fog:false}));m.position.set(Math.cos(q)*8.6,0,Math.sin(q)*8.6);g.add(m);}
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(2.2,4.5,1,18,1,true),new THREE.MeshBasicMaterial({color:lin('#9dffb0'),transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false,fog:false}));g.add(beam);g.userData.beam=beam;beam.visible=false;
+  scene.add(g);g.visible=false;EGG.ufo=g;return g;}
+function eggTick(dt){if(CINE.on||state!=='play'||P.car||P.ac||P.ride||P.sky||P.inRoom)return(EGG.look=0);
+  const T=mtnTop();if(!(gameHour>=3&&gameHour<4)||Math.hypot(P.x-T.x,P.z-T.z)>32||EGG.cdDay===dayCount){EGG.look=0;return;}
+  if(camPitch>.4)EGG.look+=dt;else EGG.look=Math.max(0,EGG.look-dt*2);if(EGG.look>3)eggStart();}
+function eggStart(){EGG.look=0;EGG.cdDay=dayCount;const u=eggUfo(),x0=P.x,z0=P.z,g0=P.y,top=g0+26;u.visible=true;u.position.set(x0+120,top+90,z0-80);const beam=u.userData.beam;
+  const G=P.gifts||(P.gifts={});const first=!G.egg_abd;
+  const sh=[
+    {dur:3.6,sub:'새벽 3시 33분… 하늘에서 낮은 소리가 들려온다.',tick(k){u.position.set(x0+120*(1-k),top+90*(1-k)+Math.sin(time*3)*.3,z0-80*(1-k));u.rotation.y+=.04;},cam:k=>[x0-6,g0+1.4,z0+6,u.position.x,u.position.y,u.position.z],start(){try{noise(60,3,.25);}catch(e){}}},
+    {dur:3.8,sub:'빛이 쏟아지고, 몸이 가벼워졌다.',start(){beam.visible=true;beam.scale.set(1,top-g0,1);beam.position.set(0,-(top-g0)/2,0);try{tone(220,880,2.5,.1);}catch(e){}},
+      tick(k){u.position.set(x0,top,z0);u.rotation.y+=.05;P.y=g0+k*(top-g0-3);P.vy=0;const m=P.model&&P.model.g;if(m){m.position.set(P.x,P.y,P.z);m.rotation.y+=.05;}},cam:k=>[x0+14,g0+3+k*10,z0+10,x0,P.y+1,z0]},
+    ...setShots(true).map(s=>(s.start0=s.start,s)),
+    {dur:3.2,sub:'정신을 차리니 하늘이었다. 머릿속에는 산기슭 폐건물의 위치가 또렷했다.',start(){u.visible=false;beam.visible=false;eggDrop(first);},cam:k=>[P.x+7,P.y+3,P.z+7,P.x,P.y,P.z]}];
+  sh.forEach(s=>{s.onSkip=()=>{};});sh[sh.length-1].onSkip=()=>{if(!P.sky){u.visible=false;beam.visible=false;eggDrop(first);}};
+  cineStart(sh,null);}
+function eggDrop(first){setShow(false);cineFlash(0);const G=P.gifts||(P.gifts={});G.egg_abd=(G.egg_abd|0)+1;
+  const F=FAC.site;if(F){P.waypoint={x:F.x,z:F.z};}
+  const T=mtnTop();P.x=T.x+60;P.z=T.z+60;P.y=T.y+220;try{updateChunks(true);}catch(e){}
+  let msg='👽 [이스터에그] 새벽 3시 33분의 방문자';if(first){P.money+=33333;msg+=' · +$33,333';}msg+=' · 지도에 폐건물 위치가 표시됐어요 · Space(또는 🪂)로 낙하산';
+  skyStart(1,0,0,msg);try{saveGame(true);}catch(e){}}
+
+/* ================= 3) 빅풋 ================= */
+const BF={o:null,cd:30,foot:0};
+function bfMesh(){const g=new THREE.Group(),fur=new THREE.MeshStandardMaterial({color:lin('#4a3426'),roughness:1,flatShading:true}),face=new THREE.MeshStandardMaterial({color:lin('#2b1d15'),roughness:.9});
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.55,.48,1.3,8),fur);body.position.y=1.55;body.scale.set(1.1,1,.8);g.add(body);
+  const chest=new THREE.Mesh(new THREE.SphereGeometry(.62,10,8),fur);chest.position.y=2.05;chest.scale.set(1.05,.8,.8);g.add(chest);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),fur);head.position.set(0,2.62,.1);head.scale.set(1,1.15,1);g.add(head);
+  const fc=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),face);fc.position.set(0,2.58,.33);fc.scale.set(1,1,.5);g.add(fc);
+  const arms=[],legs=[];for(const s of[-1,1]){const a=new THREE.Group();a.position.set(s*.72,2.2,0);const am=new THREE.Mesh(new THREE.CylinderGeometry(.16,.13,1.5,6),fur);am.position.y=-.72;a.add(am);g.add(a);arms.push(a);
+    const l=new THREE.Group();l.position.set(s*.28,1,0);const lm=new THREE.Mesh(new THREE.CylinderGeometry(.22,.17,1,6),fur);lm.position.y=-.5;l.add(lm);const ft=new THREE.Mesh(new THREE.BoxGeometry(.3,.12,.55),face);ft.position.set(0,-.98,.12);l.add(ft);g.add(l);legs.push(l);}
+  g.userData={arms,legs};g.traverse(m=>{if(m.isMesh)m.castShadow=true;});scene.add(g);return g;}
+function bfSpawn(){const T=mtnTop();for(let k=0;k<12;k++){const q=camYaw+(Math.random()-.5)*1.6,d=R(70,110),x=P.x+Math.sin(q)*d,z=P.z+Math.cos(q)*d;
+    if(!mtnCell(Math.floor(x/CH),Math.floor(z/CH))||seaAt(x,z,2))continue;try{if(typeof cvBB==='function'&&cvBB(x,z)&&Math.abs(groundY(x,z)-mtnH(x,z))>1)continue;}catch(e){}
+    BF.o={g:bfMesh(),x,z,y:mtnH(x,z),h:Math.random()*6.28,st:'walk',t:R(8,16),hp:600,ph:0,seen:false,charge:0,atk:0,life:R(40,70),fade:0};return true;}return false;}
+function bfRemove(){if(BF.o){scene.remove(BF.o.g);BF.o=null;}}
+function bfTick(dt){const b=BF.o;
+  if(!b){BF.cd-=dt;const inMtn=mtnCell(Math.floor(P.x/CH),Math.floor(P.z/CH))&&!(typeof CAVE!=='undefined'&&CAVE.in);
+    if(BF.cd<=0&&inMtn&&state==='play'&&!P.car&&!P.ac&&!CINE.on){BF.cd=R(50,110);const ch=(NIGHT>.5?.55:.25)+(weather==='fog'||weather==='haze'?.25:0);if(Math.random()<ch)bfSpawn();}return;}
+  const dx=P.x-b.x,dz=P.z-b.z,d=Math.hypot(dx,dz);b.life-=dt;
+  if(b.dead){b.t+=dt;if(b.t>120||d>400)bfRemove();return;}
+  if(b.st==='walk'){b.h+=Math.sin(time*.3)*dt*.3;const sp=1.6;b.x+=Math.sin(b.h)*sp*dt;b.z+=Math.cos(b.h)*sp*dt;b.sp=sp;
+    if(d<38||(aiming&&d<90&&Math.abs(angDiff(Math.atan2(-dx,-dz),camYaw))<.12))b.st='flee';}
+  else if(b.st==='flee'){const ha=Math.atan2(-dx,-dz);b.h+=angDiff(ha,b.h)*Math.min(1,dt*3);const sp=9.5;b.x+=Math.sin(b.h)*sp*dt;b.z+=Math.cos(b.h)*sp*dt;b.sp=sp;if(d>130){b.fade+=dt;}}
+  else if(b.st==='charge'){const ha=Math.atan2(dx,dz);b.h+=angDiff(ha,b.h)*Math.min(1,dt*5);const sp=d>3?8:0;b.x+=Math.sin(b.h)*sp*dt;b.z+=Math.cos(b.h)*sp*dt;b.sp=sp;b.charge-=dt;b.atk-=dt;
+    if(d<2.6&&b.atk<=0&&!P.car){b.atk=1.3;hurt(32);shake=Math.max(shake,.6);try{noise(90,.5,.5);}catch(e){}P.vy=5;}
+    if(b.charge<=0)b.st='flee';}
+  if(!mtnCell(Math.floor(b.x/CH),Math.floor(b.z/CH))||seaAt(b.x,b.z,2)){b.h+=Math.PI;b.x+=Math.sin(b.h)*2;b.z+=Math.cos(b.h)*2;}
+  b.y=mtnH(b.x,b.z);b.ph+=dt*Math.min(9,(b.sp||0)*1.1);const g=b.g;g.position.set(b.x,b.y,b.z);g.rotation.y=b.h;
+  const U=g.userData;U.legs.forEach((l,i)=>l.rotation.x=Math.sin(b.ph+(i?Math.PI:0))*Math.min(.8,(b.sp||0)*.12));U.arms.forEach((a,i)=>a.rotation.x=b.st==='charge'?-1.2+Math.sin(time*9)*.4:Math.sin(b.ph+(i?0:Math.PI))*Math.min(.7,(b.sp||0)*.1));
+  /* 발자국 */
+  BF.foot+=dt*(b.sp||0);if(BF.foot>1.6){BF.foot=0;try{decal(b.x+Math.cos(b.h)*.25*(Math.random()<.5?1:-1),b.z,.45,'#2a221a',.75);}catch(e){}}
+  /* 목격 */
+  const G=P.gifts||(P.gifts={});if(!b.seen&&d<70){b.seen=true;if(!G.bf_seen){G.bf_seen=1;P.money+=5000;notify('🦶 저게 뭐지…?! 빅풋을 목격했어요! (+$5,000) 가까이 가면 도망가요',3.6);}else notify('🦶 빅풋이다!',1.8);try{noise(160,1.2,.18);}catch(e){}}
+  if(b.fade>0||b.life<0){b.fade+=dt;if(b.fade>3||d>260)bfRemove();}}
+function bfHurt(dmg,dx,dz){const b=BF.o;if(!b||b.dead)return;b.hp-=dmg;try{noise(120,.6,.35);tone(140,90,.5,.12);}catch(e){}
+  if(b.hp<=0){b.dead=true;b.t=0;b.g.rotation.z=Math.PI/2;b.g.position.y=b.y+.6;const G=P.gifts||(P.gifts={});
+    if(!G.bf_kill){G.bf_kill=1;P.money+=100000;notify('🦶 빅풋을 쓰러뜨렸어요… 전설의 털 뭉치 +$100,000',4);}else{P.money+=15000;notify('🦶 또 다른 빅풋… +$15,000',2.6);}try{saveGame(true);}catch(e){}return;}
+  if(b.st!=='charge'&&Math.random()<.6){b.st='charge';b.charge=R(4,7);notify('🦶 빅풋이 화났어요!',1.4);}else if(b.st!=='charge')b.st='flee';}
+{const _rw=rayWorld;rayWorld=function(o,d,maxT,skip){const r=_rw(o,d,maxT,skip);const b=BF.o;if(!_fireNow116||!b||b.dead)return r;
+  let bt=r.t;for(const[yy,rr]of[[1.4,.65],[2.1,.65],[2.6,.38],[.6,.45]]){const t=raySph(o,d,b.x,b.y+yy,b.z,rr);if(t<bt)bt=t;}
+  if(bt>=r.t)return r;const w=GUN[P.cur];bfHurt((w&&w.dmg)||20,d.x,d.z);$('cross').classList.add('hit');hitMarkT=.12;return{t:bt,type:'animal',obj:null};};}
+{const _ex=explodeAt;explodeAt=function(x,y,z,R_,byPlayer){const res=_ex.apply(this,arguments);const b=BF.o;if(b&&!b.dead){const dd=Math.hypot(b.x-x,b.z-z);if(dd<(R_||6)*1.4)bfHurt(260*(1-dd/((R_||6)*1.4))+40,0,0);}return res;};}
+
+/* ================= 4) 폐건물 + 비밀 연구소 ================= */
+const FAC={site:null,g:null,built:false,mk:[],lights:[],racks:[],door:null,doorT:0,cardM:null,pod:null};
+{let best=null;const feats=MFEAT.filter(f=>f.k!=='fac');
+  for(let a=-Math.PI;a<Math.PI;a+=.07)for(const rr of[560,600,640,690,730]){const x=MTNX+Math.cos(a)*rr,z=MTNZ+Math.sin(a)*rr;
+    if(feats.some(f=>Math.hypot(f.x-x,f.z-z)<f.rad*3+90))continue;if(xpSites().some(s=>Math.hypot(s.x-x,s.z-z)<s.R+170))continue;
+    if(CAVE.K&&Math.hypot(CAVE.K.x-x,CAVE.K.z-z)<330)continue;if(CAVE.bbs.some(b=>x>b.x0-80&&x<b.x1+80&&z>b.z0-80&&z<b.z1+80))continue;if(trailD(x,z)<30)continue;
+    let ok=true,mn=1e9,mx=-1e9;for(let i=0;i<10&&ok;i++){const q=i/10*6.2832;for(const rd of[10,24]){const px=x+Math.cos(q)*rd,pz=z+Math.sin(q)*rd;if(!mtnCell(Math.floor(px/CH),Math.floor(pz/CH))||mtnWaterD(px,pz)<160){ok=false;break;}const h=mtnBase(px,pz);mn=Math.min(mn,h);mx=Math.max(mx,h);}}
+    /* 지하 연구소(북쪽 60m)도 땅속에 들어가야 함 */
+    let lm=1e9;if(ok)for(let ix=-12;ix<=17&&ok;ix+=5)for(let k=10;k<=56&&ok;k+=6){const px=x+ix,pz=z+k;if(!mtnCell(Math.floor(px/CH),Math.floor(pz/CH))||mtnWaterD(px,pz)<120)ok=false;else lm=Math.min(lm,mtnBase(px,pz));}
+    if(ok&&lm<22)ok=false;
+    if(!ok||mn<6)continue;const sc=mx-mn;if(!best||sc<best.s)best={s:sc,x,z};}
+  if(best){FAC.site=best;MFEAT.push({x:best.x,z:best.z,k:'fac',rad:15});MTNC.clear();MTN_TOP=null;best.y=mtnBase(best.x,best.z);}}
+if(FAC.site){const S=FAC.site,O=(x,z)=>[S.x+x,S.z+z],y0=S.y;let F=y0-8.5;
+  /* 연구소가 땅 위로 나오지 않게 바닥 높이 맞추기 */
+  {let mn=1e9;for(let x=-12;x<=17;x+=3)for(let z=12;z<=54;z+=3)mn=Math.min(mn,mtnH(S.x+x,S.z+z));F=Math.min(F,mn-6);}S.F=F;
+  const bx=(id,n,x0,x1,z0,z1,h,extra)=>{const[a,b]=O(x0,z0),[c,d]=O(x1,z1);return Object.assign({k:'bx',id,n,x0:a,z0:b,x1:c,z1:d,f:F,h,lab:1},extra||{});};
+  const [tx,tz]=O(5,-3),[ax,az]=O(5,14.5);
+  const st={k:'sg',ax,az,af:F,bx:tx,bz:tz,bf:y0,r:1.35,h:3.1,ent:true,mouth:'L',lab:1};
+  const L=[bx('fcor','비밀 연구소 복도',3.2,6.8,13,46,3.4),bx('flab','생체 실험실',-11,1.6,20,32,4.2),bx('fd1','비밀 연구소 복도',.2,4.8,24.5,27.2,3),
+    bx('fsrv','서버실',8.4,16,34,42,3.4),bx('fd2','비밀 연구소 복도',5.2,10,36.5,39.2,3)];
+  FAC.vault=bx('fvault','금고',2.5,7.5,47.4,53,3.2);FAC.vdoor=bx('fd3','금고 문',3.6,6.4,44.4,49,3);
+  CAVE.segs.push(st);for(const p of L)CAVE.chs.push(p);const G0=P.gifts||{};if(G0.fac_open){CAVE.chs.push(FAC.vault,FAC.vdoor);}CAVE.P=[...CAVE.chs,...CAVE.segs];
+  CAVE.ents.push({id:'L',x:tx,z:tz,f:y0,ix:ax,iz:az,r:1.35,h:3.1});
+  const[x0,z0]=O(-14,-10),[x1,z1]=O(19,58);CAVE.bbs.push({x0,x1,z0,z1});FAC.rooms=L;
+  try{for(const ch of[...chunks.values()])if(Math.abs(ch.cx*CH+50-S.x)<220&&Math.abs(ch.cz*CH+50-S.z)<220)unloadChunk(ch);}catch(e){}}
+function facOpenVault(){if(!FAC.site||CAVE.chs.includes(FAC.vault))return;CAVE.chs.push(FAC.vault,FAC.vdoor);CAVE.P=[...CAVE.chs,...CAVE.segs];}
+/* 폐건물 (땅 위) — 청크에 붙여서 벽 충돌까지 */
+const FM={con:new THREE.MeshStandardMaterial({color:lin('#8d8a82'),roughness:.95,flatShading:true}),dark:new THREE.MeshStandardMaterial({color:lin('#55524c'),roughness:1}),
+  rust:new THREE.MeshStandardMaterial({color:lin('#7a4a2a'),roughness:.8,metalness:.3}),sign:new THREE.MeshBasicMaterial({color:lin('#ffcc00')}),
+  wall:new THREE.MeshStandardMaterial({color:lin('#c9ced3'),roughness:.6}),floor:new THREE.MeshStandardMaterial({color:lin('#5b6066'),roughness:.8}),panel:new THREE.MeshBasicMaterial({color:lin('#e8f0ff')}),
+  red:new THREE.MeshBasicMaterial({color:lin('#ff3344')}),green:new THREE.MeshBasicMaterial({color:lin('#4dff9a'),transparent:true,opacity:.35}),glow:new THREE.MeshBasicMaterial({color:lin('#4dff9a')}),
+  screen:new THREE.MeshBasicMaterial({color:lin('#3dc8ff')}),steel:new THREE.MeshStandardMaterial({color:lin('#8e969e'),metalness:.75,roughness:.35}),paper:new THREE.MeshBasicMaterial({color:lin('#f2efe6')})};
+{const _g=genChunk;genChunk=function(cx,cz){const ch=_g(cx,cz);try{const S=FAC.site;if(S&&Math.floor(S.x/CH)===cx&&Math.floor(S.z/CH)===cz)facRuin(ch,S);}catch(e){}return ch;};}
+function facRuin(ch,S){const y=S.y,rnd=cvRnd(1717);const add=(geo,mat,x,yy,z,o)=>{const m=new THREE.Mesh(geo,mat);m.position.set(S.x+x,yy,S.z+z);if(o){if(o.ry!==undefined)m.rotation.y=o.ry;if(o.rx!==undefined)m.rotation.x=o.rx;if(o.rz!==undefined)m.rotation.z=o.rz;}m.userData.own=true;m.castShadow=true;ch.group.add(m);return m;};
+  const col=(x0,z0,x1,z1,h)=>ch.col.push({x0:S.x+x0,z0:S.z+z0,x1:S.x+x1,z1:S.z+z1,h:y+h});
+  /* 벽: 남쪽 문, 군데군데 무너짐 */
+  const wall=(xa,za,xb,zb,gaps)=>{const horiz=za===zb,L=horiz?xb-xa:zb-za;let s=0;const cuts=[...gaps,[L,L]].sort((a,b)=>a[0]-b[0]);
+    for(const[g0,g1]of cuts){if(g0>s+.2){const len=g0-s,h=R(2.4,5.6),c=s+len/2;if(horiz){add(new THREE.BoxGeometry(len,h,.4),FM.con,xa+c,y+h/2,za);col(xa+s,za-.25,xa+g0,za+.25,h);}else{add(new THREE.BoxGeometry(.4,h,len),FM.con,xa,y+h/2,za+c);col(xa-.25,za+s,xa+.25,za+g0,h);}}s=g1;}};
+  wall(-8,-6,8,-6,[[6.5,9.5],[2,3.4]]);wall(-8,6,8,6,[[3,5]]);wall(-8,-6,-8,6,[[4,6.5]]);wall(8,-6,8,6,[[8,10]]);
+  /* 기둥·잔해·무너진 지붕 */
+  for(const[x,z]of[[-8,-6],[8,-6],[-8,6],[8,6],[0,0]]){add(new THREE.BoxGeometry(.6,6.2,.6),FM.dark,x,y+3.1,z);col(x-.35,z-.35,x+.35,z+.35,6.2);}
+  add(new THREE.BoxGeometry(9,.35,6),FM.con,-3.5,y+2.4,1.5,{rz:.32,rx:.1});col(-8,-1.5,-1,4.5,1.2);
+  for(let i=0;i<14;i++)add(new THREE.BoxGeometry(R(.3,1.4),R(.2,.7),R(.3,1.2)),FM.con,R(-7,7),y+.2,R(-5,5),{ry:rnd()*3,rx:rnd()*.5});
+  for(let i=0;i<5;i++)add(new THREE.CylinderGeometry(.35,.35,.9,10),FM.rust,R(-6,-1),y+.45,R(-5,-2));
+  /* 계단 입구: 철제 난간 + 경고판 */
+  for(const s of[-1,1])add(new THREE.BoxGeometry(.08,1,3.2),FM.rust,5+s*1.55,y+.5,-1.4);add(new THREE.BoxGeometry(3.2,.08,.08),FM.rust,5,y+1,-3.1);
+  add(new THREE.BoxGeometry(1.2,.7,.05),FM.sign,5,y+1.6,-3.15);
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.6),new THREE.MeshBasicMaterial({color:lin('#111')}));sg.position.set(S.x+5,y+1.6,S.z-3.18);sg.rotation.y=Math.PI;sg.userData.own=true;ch.group.add(sg);
+  /* 계단 */
+  for(let i=0;i<17;i++){const z=-3+i+.5,yy=y-(i+.5)*(y-S.F)/17.5;add(new THREE.BoxGeometry(2.6,.18,1),FM.dark,5,yy,z);}}
+/* 지하 연구소 (가까이 가면 만들기) */
+function facBuild(){if(FAC.built||!FAC.site)return;FAC.built=true;const S=FAC.site,F=S.F,g=FAC.g=new THREE.Group();scene.add(g);try{cvLight();}catch(e){}const rnd=cvRnd(2024),R2=(a,b)=>a+rnd()*(b-a);
+  const W=(x,z)=>[S.x+x,S.z+z];const add=(geo,mat,x,y,z,o)=>{const m=new THREE.Mesh(geo,mat);m.position.set(S.x+x,y,S.z+z);if(o){if(o.ry!==undefined)m.rotation.y=o.ry;if(o.rx!==undefined)m.rotation.x=o.rx;if(o.rz!==undefined)m.rotation.z=o.rz;}g.add(m);return m;};
+  const room=(x0,x1,z0,z1,h,gaps)=>{/* 바닥·천장·벽(문 구멍 제외) */add(new THREE.BoxGeometry(x1-x0,.2,z1-z0),FM.floor,(x0+x1)/2,F-.1,(z0+z1)/2);add(new THREE.BoxGeometry(x1-x0,.2,z1-z0),FM.wall,(x0+x1)/2,F+h+.1,(z0+z1)/2);
+    const side=(a0,a1,fixed,horiz,gs)=>{let s=a0;for(const[g0,g1]of[...gs,[a1,a1]].sort((p,q)=>p[0]-q[0])){if(g0>s+.05){const len=g0-s,c=s+len/2;if(horiz)add(new THREE.BoxGeometry(len,h,.25),FM.wall,c,F+h/2,fixed);else add(new THREE.BoxGeometry(.25,h,len),FM.wall,fixed,F+h/2,c);}s=Math.max(s,g1);}};
+    side(x0,x1,z0,true,gaps.s||[]);side(x0,x1,z1,true,gaps.n||[]);side(z0,z1,x0,false,gaps.w||[]);side(z0,z1,x1,false,gaps.e||[]);
+    for(let x=x0+2;x<x1-1;x+=4)for(let z=z0+2;z<z1-1;z+=5){const p=add(new THREE.BoxGeometry(1.4,.05,.5),FM.panel,x,F+h-.02,z);FAC.lights.push(p);}};
+  const pass=(x0,x1,z0,z1,h,horiz)=>{add(new THREE.BoxGeometry(x1-x0,.2,z1-z0),FM.floor,(x0+x1)/2,F-.1,(z0+z1)/2);add(new THREE.BoxGeometry(x1-x0,.2,z1-z0),FM.wall,(x0+x1)/2,F+h+.1,(z0+z1)/2);
+    if(horiz){add(new THREE.BoxGeometry(x1-x0,h,.25),FM.wall,(x0+x1)/2,F+h/2,z0);add(new THREE.BoxGeometry(x1-x0,h,.25),FM.wall,(x0+x1)/2,F+h/2,z1);}else{add(new THREE.BoxGeometry(.25,h,z1-z0),FM.wall,x0,F+h/2,(z0+z1)/2);add(new THREE.BoxGeometry(.25,h,z1-z0),FM.wall,x1,F+h/2,(z0+z1)/2);}};
+  room(3.2,6.8,13,46,3.4,{w:[[24.5,27.2]],e:[[36.5,39.2]],n:[[3.6,6.4]],s:[[3.6,6.4]]});
+  room(-11,1.6,20,32,4.2,{e:[[24.5,27.2]]});room(8.4,16,34,42,3.4,{w:[[36.5,39.2]]});room(2.5,7.5,47.4,53,3.2,{s:[[3.6,6.4]]});
+  pass(1.6,3.2,24.5,27.2,3,true);pass(6.8,8.4,36.5,39.2,3,true);pass(3.6,6.4,46,47.4,3,false);
+  /* 계단 통로 벽 */
+  {const top=S.y,len=17.5;for(const s of[-1,1]){const m=add(new THREE.BoxGeometry(.25,3.2,len),FM.wall,5+s*1.4,(top+F)/2+1.4,-3+len/2+.4);m.rotation.x=Math.atan2(top-F,len);}
+    for(let i=0;i<4;i++){const z=i*4.4,yy=S.y-(z+3)*(S.y-F)/17.5;add(new THREE.BoxGeometry(.6,.05,.3),FM.panel,5,yy+3,z);}}
+  /* 실험실: 표본 탱크·컴퓨터·책상·보안카드·연구일지 */
+  for(let i=0;i<4;i++){const x=-9.2+i*2.6,z=30.6;add(new THREE.CylinderGeometry(.75,.75,2.6,16,1,true),FM.green,x,F+1.4,z);add(new THREE.CylinderGeometry(.85,.85,.25,16),FM.steel,x,F+.12,z);add(new THREE.CylinderGeometry(.85,.85,.25,16),FM.steel,x,F+2.75,z);
+    if(i%2===0){add(new THREE.SphereGeometry(.3,10,8),XM.alien,x,F+1.9,z);add(new THREE.CylinderGeometry(.12,.18,.9,8),XM.alien,x,F+1.2,z);}FAC.racks.push({m:add(new THREE.BoxGeometry(.1,.1,.1),FM.glow,x,F+2.9,z),k:i});}
+  for(let i=0;i<3;i++){const x=-9+i*3.2;add(new THREE.BoxGeometry(2.2,.08,1),FM.steel,x,F+.9,22.2);for(const s of[-1,1])add(new THREE.BoxGeometry(.08,.9,.9),FM.steel,x+s*1,F+.45,22.2);
+    add(new THREE.BoxGeometry(.9,.55,.06),FM.screen,x,F+1.35,21.85);add(new THREE.BoxGeometry(.5,.02,.35),FM.paper,x+.6,F+.95,22.3,{ry:R2(-.5,.5)});}
+  add(new THREE.BoxGeometry(2.4,.9,1.2),FM.steel,-4,F+.45,26);add(new THREE.BoxGeometry(2.2,.05,1),new THREE.MeshBasicMaterial({color:lin('#eeeeee')}),-4,F+.93,26);/* 수술대 */
+  const G=P.gifts||(P.gifts={});if(!G.fac_card)FAC.cardM=add(new THREE.BoxGeometry(.25,.02,.16),FM.red,-6,F+.95,22.3);
+  facMk('fac_doc',-8.4,23.2,'연구 일지 읽기');facMk('fac_card',-6,23.4,'책상 위 보안 카드 줍기');facMk('fac_tank',-6.6,29.2,'표본 탱크 살펴보기');
+  /* 서버실 */
+  for(let i=0;i<4;i++){const x=9.6+i*1.8;for(const z of[35,41]){add(new THREE.BoxGeometry(1.1,2.4,.9),FM.dark,x,F+1.2,z);for(let j=0;j<5;j++)FAC.racks.push({m:add(new THREE.BoxGeometry(.08,.04,.02),rnd()<.5?FM.glow:FM.red,x+R2(-.4,.4),F+.4+j*.4,z+(z<38?.46:-.46)),k:i*10+j});}}
+  add(new THREE.BoxGeometry(1.4,.8,.7),FM.steel,14.6,F+.4,38);add(new THREE.BoxGeometry(1.1,.6,.05),FM.screen,14.6,F+1.15,37.7);facMk('fac_pc',13.8,38,'컴퓨터 기록 보기');
+  /* 금고 문 + 금고 안 냉동 캡슐 */
+  FAC.door=add(new THREE.BoxGeometry(2.8,3,.5),FM.steel,5,F+1.5,46.6);if(G.fac_open){FAC.door.position.x=S.x+7.6;}
+  add(new THREE.CylinderGeometry(.5,.5,.1,20),FM.red,5,F+1.6,46.3,{rx:Math.PI/2});facMk('fac_vault',5,44.6,'금고 문 열기');
+  FAC.pod=add(new THREE.CylinderGeometry(.8,.8,2.4,16,1,true),new THREE.MeshBasicMaterial({color:lin('#7fdcff'),transparent:true,opacity:.35}),5,F+1.25,51.4);
+  add(new THREE.SphereGeometry(.32,12,10),XM.alien,5,F+1.85,51.4);add(new THREE.CylinderGeometry(.15,.22,1,8),XM.alien,5,F+1.1,51.4);
+  for(let i=0;i<3;i++)add(new THREE.BoxGeometry(1,.6,.7),XM.wood,3.3+i*1.6,F+.3,48.4);facMk('fac_loot',5,49.6,'냉동 캡슐 열기',true);
+  for(const[x,z]of[[3.4,45.5],[6.6,45.5]])FAC.lights.push(add(new THREE.BoxGeometry(.25,.25,.25),FM.red,x,F+2.9,z));}
+function facMk(type,x,z,label,vaultOnly){const S=FAC.site,g=new THREE.Group();const ring=new THREE.Mesh(markerRing,matMarker);ring.scale.setScalar(1.1);ring.position.y=.25;g.add(ring);const cone=new THREE.Mesh(markerCone,matMarker);cone.position.y=2.1;g.add(cone);
+  g.position.set(S.x+x,S.F,S.z+z);FAC.g.add(g);const mk={type,x:S.x+x,z:S.z+z,rad:1.1,label,g,cone,cave:true,y:S.F};CAVE.mk.push(mk);if(CAVE.in)markers.push(mk);return mk;}
+function facAct(t){const G=P.gifts||(P.gifts={});
+  if(t==='fac_doc'){notify(pick(['연구 일지 #12: "회수한 비행체 조종사(표본 G-2)는 아직 살아 있다. 냉동 상태 유지."','연구 일지 #19: "밤마다 산 위로 녹색 빛. 그들이 동료를 찾고 있다는 의견이 나왔다."','연구 일지 #23 (마지막): "철수 명령. G-2는 금고에 봉인. 보안 카드는 책상 서랍에."']),5);return true;}
+  if(t==='fac_card'){if(G.fac_card){notify('이미 보안 카드를 가지고 있어요.',1.5);return true;}G.fac_card=1;if(FAC.cardM){FAC.cardM.visible=false;}try{tone(900,1200,.12,.08);}catch(e){}notify('🪪 보안 카드를 얻었어요. 금고 문을 열 수 있을 것 같아요.',3);try{saveGame(true);}catch(e){}return true;}
+  if(t==='fac_tank'){notify(pick(['탱크 속 형체가… 손가락을 움직인 것 같아요.','라벨: "표본 G-1 — 사망"','유리에 손자국이 남아 있어요. 안쪽에서.']),3);return true;}
+  if(t==='fac_pc'){notify('컴퓨터 기록: "프로젝트 그레이 — 비행체 잔해는 산 중턱으로 이송. 생존 개체 1. 접촉 금지." … 마지막 접속: 20년 전',5);return true;}
+  if(t==='fac_vault'){if(G.fac_open){notify('금고 문은 이미 열려 있어요.',1.4);return true;}if(!G.fac_card){try{tone(200,150,.25,.1);}catch(e){}notify('🔒 보안 카드가 필요해요. (실험실 어딘가에…)',2.4);return true;}
+    G.fac_open=1;FAC.doorT=1.6;facOpenVault();for(let i=0;i<6;i++)setTimeout(()=>{try{tone(700,500,.25,.12);}catch(e){}},i*420);shake=Math.max(shake,.3);notify('🚨 경보! 금고 문이 열려요…',2.6);try{saveGame(true);}catch(e){}return true;}
+  if(t==='fac_loot'){if(!G.fac_open)return true;if(G.fac_done){notify('캡슐은 비어 있어요. 그는 집으로 돌아갔어요.',2);return true;}facFinale();return true;}
+  return false;}
+{const _xa=xpAct;xpAct=function(t){if(typeof t==='string'&&t.startsWith('fac_'))return facAct(t);return _xa(t);};}
+{const _os=openShop;openShop=function(t){if(typeof t==='string'&&t.startsWith('fac_')){facAct(t);return;}return _os.apply(this,arguments);};}
+function facFinale(){const S=FAC.site,F=S.F,px=S.x+5,pz=S.z+51.4;const G=P.gifts||(P.gifts={});
+  cineStart([
+    {dur:3.4,sub:'캡슐의 얼음이 녹으며 김이 피어올랐다.',cam:k=>[px+2.4-k,F+1.9,pz-3.4,px,F+1.6,pz],start(){for(let i=0;i<20;i++)try{puff(px+R(-.6,.6),F+.5+R(0,2),pz+R(-.6,.6),.5);}catch(e){}if(FAC.pod)FAC.pod.visible=false;}},
+    {dur:3.6,sub:'외계인: …고맙다, 지구인. 오래 기다렸다.',cam:k=>[px-1.2,F+1.9,pz-2.2,px,F+1.85,pz]},
+    {dur:3.8,sub:'외계인: 동료들이 밤마다 너를 지켜볼 것이다. 이것은 우리의 감사 표시다.',cam:k=>[px+1.6,F+1.6,pz-2.6+k*.6,px,F+1.5,pz]},
+    {dur:2.4,sub:'녹색 빛과 함께, 그는 사라졌다.',start(){cineFlash(.9);setTimeout(()=>cineFlash(0),600);},cam:k=>[px,F+2.2,pz-4,px,F+1.4,pz]}],
+    ()=>{G.fac_done=1;P.money+=200000;P.armor=100;P.hp=100;notify('🛸 비밀 연구소의 진실을 밝혔어요! 외계인의 선물 +$200,000 · 체력·방어 가득',5);try{saveGame(true);}catch(e){}});}
+function facTick(dt){const S=FAC.site;if(!S)return;if(!CAVE.built&&CAVE.in){const room=cvRoom(P.x,P.z,P.y);if(room!==CAVE.here){CAVE.here=room;if(room)notify('🕳️ '+room.n,1.6);}}const d=Math.hypot(P.x-S.x,P.z-S.z);if(d<380)facBuild();if(!FAC.built)return;
+  const t=time;FAC.lights.forEach((m,i)=>{if(m.material===FM.red)m.visible=!!(P.gifts||{}).fac_open?(Math.sin(t*6)>0):true;else m.visible=!(i%7===3&&Math.sin(t*17+i)>.6);});
+  for(const r of FAC.racks)r.m.visible=Math.sin(t*(3+r.k%5)+r.k)>-.3;
+  if(FAC.doorT>0&&FAC.door){FAC.doorT=Math.max(0,FAC.doorT-dt);FAC.door.position.x=S.x+5+(1-FAC.doorT/1.6)*2.6;}
+  const G=P.gifts||(P.gifts={});if(!G.fac_seen&&d<22&&!CAVE.in){G.fac_seen=1;notify('🏚️ 수상한 폐건물… 바닥에 아래로 내려가는 계단이 있어요.',3.2);}
+  if(!G.fac_in&&CAVE.in&&cvLabAt(P.x,P.z,P.y)){G.fac_in=1;P.money+=3000;notify('🗺️ 새로운 장소 발견: 비밀 연구소 (+$3,000)',3.2);try{saveGame(true);}catch(e){}}}
+/* 연구소 안은 동굴 벽 판정 대신 방 모양대로 */
+{const _rl=regionLabels;regionLabels=function(){const L=_rl();if(FAC.site){const G=P.gifts||{};L.push([G.fac_seen?'폐건물':'???',FAC.site.x,FAC.site.z]);}return L;};}
+{const _rn=regionName;regionName=function(x,z){if(!CAVE.in&&FAC.site&&Math.hypot(x-FAC.site.x,z-FAC.site.z)<30)return'버려진 건물';return _rn(x,z);};}
+{const _np=nlPlaces;nlPlaces=function(){const L=_np();if(FAC.site)L.push({n:'폐건물',p:{x:FAC.site.x,z:FAC.site.z-16},w:['폐건물','비밀 연구소','연구소','비밀 시설']});return L;};}
+
+/* ================= 매 프레임 ================= */
+{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{bfTick(dt);}catch(e){}try{eggTick(dt);}catch(e){}try{facTick(dt);}catch(e){}};}
+/* 콘솔: "빅풋 불러", "UFO 이스터에그" */
+{const _o=nlOne;nlOne=function(raw){const s=String(raw);
+  if(/빅풋|bigfoot|설인/.test(s)){bfRemove();BF.cd=0;const T=mtnTop();if(!mtnCell(Math.floor(P.x/CH),Math.floor(P.z/CH)))devTP(T.x+150,T.z+150);return bfSpawn()?'🦶 빅풋이 근처에 나타났어요 (앞쪽 70~110m)':'빅풋이 나타날 자리를 못 찾았어요';}
+  if(/(이스터|납치).*(ufo|유에프오|외계)|(ufo|유에프오|외계).*(납치|이스터)/i.test(s)){const T=mtnTop();devTP(T.x+4,T.z+4);DEV_TOUCH=performance.now();gameHour=3.55;EGG.cdDay=-1;setTimeout(()=>{try{P.y=groundY(P.x,P.z);eggStart();}catch(e){}},900);return'새벽 3시 33분, 산 정상… 👽';}
+  return _o(raw);};}
 
 requestAnimationFrame(frame);
 })();
