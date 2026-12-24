@@ -12785,6 +12785,45 @@ let stepP=0;{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{if(state
 let shFix=0;function shaderGuard(){try{const L=renderer.info&&renderer.info.programs;if(!L)return;const bad=L.filter(p=>p.diagnostics&&p.diagnostics.runnable===false);if(!bad.length||shFix>2)return;shFix++;console.warn('shader fallback',shFix,bad.length);const no=function(){};
   if(shFix===1){for(const m of SFM){m.onBeforeCompile=no;m.customProgramCacheKey=()=>'plain';m.needsUpdate=true;}}else if(shFix===2){skyMat.fragmentShader=SKY_OLD;skyMat.needsUpdate=true;}}catch(e){}}
 for(const t of[1500,4000,8000,16000,30000])setTimeout(shaderGuard,t);
+/* ================= v144: 아드레날린 = GTA6 '오버파워' 상태 =================
+   맞는 즉시: 체력·스태미나 가득 → 약 30초 동안 받는 피해 크게 감소, 스태미나 거의 안 닳음
+   화면: 따뜻한 번쩍임+흐림 → 붉은 주황 톤 유지, 체력·방어·스태미나 바가 금색, 오른쪽에 OVERPOWERED + 남은 시간 */
+const OPW={T:30,DMG:.3};
+{const st=document.createElement('style');st.textContent=`
+#opTint{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:2;background:radial-gradient(ellipse at center,rgba(255,140,50,.10) 30%,rgba(255,90,25,.30) 70%,rgba(190,35,10,.58));transition:opacity .5s}
+#opFlash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:3;background:radial-gradient(circle,rgba(255,220,150,.75),rgba(255,120,40,.55));-webkit-backdrop-filter:blur(6px) saturate(1.6);backdrop-filter:blur(6px) saturate(1.6)}
+#opFlash.go{animation:opF 1.1s ease-out forwards}@keyframes opF{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+#opTag{position:absolute;right:calc(env(safe-area-inset-right,0px) + 16px);top:50%;transform:translateY(-50%);pointer-events:none;text-align:right;z-index:4;font:800 22px var(--cond);letter-spacing:.14em;color:#ffcf4a;text-shadow:0 0 10px rgba(255,140,30,.9),0 2px 3px #000}
+#opTag small{display:block;font:700 11px var(--ko);letter-spacing:0;color:#ffe7b0}
+#opTag .bar{width:150px;height:5px;margin:5px 0 0 auto}#opTag .bar i{background:linear-gradient(90deg,#ff8a2a,#ffe07a)}
+body.op #hpBar i,body.op #arBar i,body.op #stBar i{background:linear-gradient(90deg,#d99a14,#ffe68a)!important;box-shadow:0 0 8px rgba(255,200,60,.8)}
+body.op #tl .bar{box-shadow:0 0 0 1px rgba(255,210,90,.7),0 0 10px rgba(255,170,40,.5)}
+body.op #opTag{animation:opP 1.05s ease-in-out infinite}@keyframes opP{50%{opacity:.72}}
+body.cineOn #opTag,body.cineOn #opTint{visibility:hidden}
+@media (max-height:520px){#opTag{font-size:17px}#opTag .bar{width:110px}}`;document.head.appendChild(st);}
+const opG=$('game')||document.body;
+const opTint=document.createElement('div');opTint.id='opTint';opG.appendChild(opTint);
+const opFlash=document.createElement('div');opFlash.id='opFlash';opG.appendChild(opFlash);
+const opTag=document.createElement('div');opTag.id='opTag';opTag.hidden=true;opTag.innerHTML='OVERPOWERED<small>아드레날린 · 받는 피해 대폭 감소</small><div class="bar"><i></i></div>';opG.appendChild(opTag);
+function opStart(){const was=(P.opT||0)>0;P.opT=OPW.T;P.hp=100;P.stam=maxStam();P.tired=false;P.caffeine=Math.max(P.caffeine||0,OPW.T);
+  opFlash.classList.remove('go');void opFlash.offsetWidth;opFlash.classList.add('go');document.body.classList.add('op');opTag.hidden=false;
+  try{tone(180,90,.35,.12);setTimeout(()=>tone(140,70,.25,.1),260);}catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate([60,40,90]);}catch(e){}
+  notify(was?'💉 아드레날린 재투여 — 오버파워 시간 초기화':'💉 아드레날린! 오버파워 상태 (약 30초)',2);}
+function opEnd(quiet){P.opT=0;document.body.classList.remove('op');opTag.hidden=true;opTint.style.opacity=0;if(!quiet)notify('아드레날린 효과가 끝났어요.',1.6);}
+ITEMS.adrenaline.d='체력·스태미나 가득 + 약 30초간 오버파워: 받는 피해 대폭 감소, 스태미나 거의 안 닳음.';
+ITEMS.adrenaline.use=function(){opStart();};
+{const _h=hurt;hurt=function(n){if((P.opT||0)>0&&state==='play'&&typeof n==='number')n*=OPW.DMG;return _h.apply(this,[n].concat([].slice.call(arguments,1)));};}
+let opHb=0;
+{const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{if(!(P.opT>0))return;if(state==='dead'){opEnd(true);return;}if(state!=='play')return;
+  P.opT-=dt;if(P.opT<=0){opEnd(false);return;}
+  /* 스태미나: 닳는 속도의 대부분을 바로 채워 줌 → 아주 천천히 닳음 */
+  P.stam=Math.min(maxStam(),(P.stam||0)+dt*22);P.tired=false;
+  const k=P.opT/OPW.T,fade=P.opT<3?P.opT/3:1;opTint.style.opacity=(.55+Math.sin(time*6.2)*.12)*fade;
+  opTag.querySelector('i').style.width=(k*100)+'%';
+  opHb-=dt;if(opHb<=0){opHb=P.opT<6?.55:.8;try{tone(70,45,.12,.09);setTimeout(()=>tone(60,40,.1,.06),140);}catch(e){}}
+}catch(e){}};}
+{const _r=respawn;respawn=function(){opEnd(true);return _r.apply(this,arguments);};}
 requestAnimationFrame(frame);
 })();
 </script>
