@@ -7849,7 +7849,7 @@ function gpStance(gp,F,mode,pump){const grip=gp.grip||[0,0,0],fore=gp.fore.slice
   if(gp.s==='pistol'){O=GV.add([-.06,.5,.03],GV.mul(F.z,.45));const r=test(O);return{O,Rt:r.Rt,Lt:r.Lt};}
   if(gp.s==='hip'){anchor=[-.03,.27,.33];}
   else if(gp.s==='rocket'){anchor=[-.14,.58,.02];}
-  else anchor=mode==='low'?GV.lerp([-.16,.34,.08],[-.2,.24,.19],gp._rs||0):[-.13,.5,.05];
+  else anchor=mode==='low'?GV.lerp([-.11,.43,-.1],[-.2,.24,.19],gp._rs||0):[-.13,.5,.05];
   const b=gp.butt||[0,0,0],off=GV.add(GV.mul(F.x,b[0]),GV.add(GV.mul(F.y,b[1]),GV.mul(F.z,b[2])));O=GV.sub(anchor,off);
   if(gp.s==='hip'){O=anchor;}
   let r=test(O),best=O;for(let k=0;k<=12;k++){const Op=GV.sub(O,GV.mul(F.z,k*.02)),q=test(Op);best=Op;r=q;if(GV.len(GV.sub(q.Rt,SR))<=GP_REACH&&GV.len(GV.sub(q.Lt,SL))<=GP_REACH)break;}
@@ -7859,7 +7859,7 @@ function gpRS(gp,o,kA){const rl=o.reload,r=(gp.s==='long'&&!(rl>=0&&rl<1))?sm01(
 /* full solve: returns joint angles for both arms + gun direction in the body (g) frame */
 function gpSolve(h,gid,o,tm,pump){const gp=GRIP[gid];if(!gp)return null;const hold=o.hold||0,aim=Math.min(o.aim||0,hold||1),W=gp.s==='pistol'?(o.aim||0):hold;if(W<.01)return null;
   const kA=hold>0?Math.max(0,Math.min(1,aim/hold)):0,pit=o.pitch||0,yaw=(o.aimYaw||0)*(o.aim||0),
-    ga=[Math.sin(yaw)*Math.cos(pit),Math.sin(pit),Math.cos(yaw)*Math.cos(pit)],pl=-.5+.3*pit,gl=GV.nrm(GV.lerp([0,Math.sin(pl),Math.cos(pl)],[.74,.2,.64],gpRS(gp,o,kA)));
+    ga=[Math.sin(yaw)*Math.cos(pit),Math.sin(pit),Math.cos(yaw)*Math.cos(pit)],pl=-.42+.3*pit,gl=GV.nrm(GV.lerp(gp.s==='long'?GV.nrm([.42,Math.sin(pl),Math.cos(pl)]):[0,Math.sin(pl),Math.cos(pl)],[.74,.2,.64],gpRS(gp,o,kA)));
   let dg=GV.nrm(GV.lerp(gl,ga,kA));if(gp.s==='hip'||gp.s==='rocket'||gp.s==='pistol')dg=ga;
   const rc=o.recoil||0;dg=GV.nrm([dg[0],dg[1]+rc*gp.kick[1],dg[2]]);
   const Rr=gEuler(h.root.rotation.x,h.root.rotation.y,h.root.rotation.z),Rs=gEuler(h.spine.rotation.x,h.spine.rotation.y,h.spine.rotation.z);
@@ -10479,6 +10479,7 @@ function skyDeploy(){const S=P.sky;if(!S||S.mode!=='fall')return;S.mode='chute';
   try{noise(180,.5,.35);}catch(e){}notify('🪂 낙하산 펼침!',1.4);mpSend(true);}
 function skyEnd(){P.sky=null;if(MY_CANOPY)MY_CANOPY.visible=false;const g=P.model&&P.model.g;if(g){g.rotation.x=0;g.rotation.z=0;}P.vy=0;P.grounded=true;P.svx=P.svz=0;mpSend(true);}
 function skyStep(dt){const S=P.sky;S.t+=dt;
+  /* v145: 낙하·낙하산 중에도 화면 돌리기 */camYaw-=lookDX*.0028;camPitch-=lookDY*.0028;if(lookDX||lookDY)lastLook=time;lookDX=lookDY=0;
   const gy=groundY(P.x,P.z,P.y+.5),agl=P.y-gy;
   if(S.mode==='fall'&&((keys.Space&&S.t>.5)||S.req)&&agl>6)skyDeploy();S.req=false;
   if(S.mode==='fall'&&agl<130&&P.vy<0)skyDeploy();
@@ -12829,14 +12830,14 @@ let opHb=0;
 /* ================= v145: 배그식 1인칭·정조준 총 (레드닷 조준경 + 장갑 낀 손) ================= */
 const VM2={g:new THREE.Group(),k:null,gun:null,parts:{},sw:{x:0,y:0},ly:0,lp:0,on:false,mount:{}};
 camera.add(VM2.g);VM2.g.visible=false;
-const RD2={pistol:1,revolver:0,mpist:1,smg:1,rifle:1,carbine:1,lmg:1};
+const RD2={pistol:1,revolver:0,mpist:1,smg:1,rifle:1,carbine:1,lmg:1,minigun:1};
 const vmGlove=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0});
 const rdGlass=new THREE.MeshStandardMaterial({color:0x6fa8c8,transparent:true,opacity:.13,roughness:.05,metalness:.9,depthWrite:false});
 const rdDotM=new THREE.MeshBasicMaterial({color:0xff2a1e,fog:false,toneMapped:false});
 const rdRingM=new THREE.MeshBasicMaterial({color:0xff3a2a,fog:false,toneMapped:false,transparent:true,opacity:.85,side:THREE.DoubleSide});
 function vm2Mount(k){if(VM2.mount[k])return VM2.mount[k];const p=GUN[k].g.attributes.position.array;let top=-1,zs=0,n=0,zmin=1e9,zmax=-1e9;
   for(let i=0;i<p.length;i+=3){const z=p[i+2];if(z<zmin)zmin=z;if(z>zmax)zmax=z;}
-  const z0=k==='pistol'||k==='mpist'?-.06:-.04,z1=k==='pistol'||k==='mpist'?.08:.16;
+  const z0=k==='pistol'||k==='mpist'?-.06:k==='minigun'?-.14:-.04,z1=k==='pistol'||k==='mpist'?.08:k==='minigun'?.1:.16;
   for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1],z=p[i+2];if(z>z0&&z<z1&&Math.abs(x)<.04&&y>top)top=y;}
   return VM2.mount[k]={y:top<0?.06:top,z:(z0+z1)/2+(k==='pistol'||k==='mpist'?-.01:.02),len:zmax-zmin,zmax};}
 /* 레드닷(홀로그램형): 받침 + 사각 후드 + 유리 + 빨간 점·원 */
@@ -12865,24 +12866,26 @@ function vm2Build(k){VM2.g.clear();VM2.k=k;VM2.parts={};const w=GUN[k];if(!w||!w
   const root=new THREE.Group();root.rotation.y=Math.PI;VM2.g.add(root);
   const gun=new THREE.Mesh(w.g,matGun);gun.position.set(-grip[0],-grip[1],-grip[2]);root.add(gun);
   const mt=vm2Mount(k);let sightY=mt.y+.01,opt=null;
-  if(RD2[k]){const small=k==='pistol'||k==='mpist';const rs=small?0:.028;opt=vm2Optic(small,rs);opt.position.set(-grip[0],mt.y-grip[1]+rs,mt.z-grip[2]);root.add(opt);sightY=mt.y-grip[1]+rs+opt.userData.cy;VM2.parts.sightZ=mt.z-grip[2];}
-  else VM2.parts.sightZ=.05;
+  if(RD2[k]){const small=k==='pistol'||k==='mpist';const rs=small?0:.028,sx=k==='minigun'?.21:0;opt=vm2Optic(small,rs);opt.position.set(sx-grip[0],mt.y-grip[1]+rs,mt.z-grip[2]);VM2.parts.sightX=sx-grip[0];
+    if(sx){const arm=new THREE.Mesh(merge([[bx(sx,.018,.05,sx/2,-rs,0),GC.blk],[bx(.02,.03,.05,.004,-rs-.012,0),GC.stl]]),matGun);opt.add(arm);arm.position.x=-sx;}root.add(opt);sightY=mt.y-grip[1]+rs+opt.userData.cy;VM2.parts.sightZ=mt.z-grip[2];}
+  else{VM2.parts.sightZ=.05;VM2.parts.sightX=0;}
   const hr=vm2Hand(false);hr.position.set(0,-.045,-.005);hr.rotation.set(-.35,.18,-.12);root.add(hr);
-  if(gp.s!=='pistol'&&gp.s){const f=gp.fore;const hl=vm2Hand(true);hl.position.set(f[0]-grip[0]-.004,f[1]-grip[1]-.03,f[2]-grip[2]);hl.rotation.set(-.15,-.65,.35);root.add(hl);}
+  if(k==='minigun'){}
+  else if(gp.s!=='pistol'&&gp.s){const f=gp.fore;const hl=vm2Hand(true);hl.position.set(f[0]-grip[0]-.004,f[1]-grip[1]-.03,f[2]-grip[2]);hl.rotation.set(-.15,-.65,.35);root.add(hl);}
   else{const hl=vm2Hand(true);hl.position.set(.034,-.07,.012);hl.rotation.set(-.4,-.85,.5);root.add(hl);}
   VM2.parts.root=root;VM2.parts.sightY=sightY;VM2.parts.opt=!!opt;VM2.gun=gun;
   root.traverse(o=>{o.renderOrder=o.renderOrder||6;o.frustumCulled=false;o.castShadow=false;});}
 let vm2Tip=false;
 function vm2Update(dt){const w=GUN[P.cur],gunIn=P.cur!=='fist'&&w&&w.g&&!w.throwK&&!w.melee&&P.holsterT<=0;
   const adsOK=RD2[P.cur]&&P.ads!==undefined,adsS=P.adsS||0;
-  const on=state==='play'&&gunIn&&!P.car&&!P.ac&&!P.swim&&!P.dive&&!P.prone&&!P.arrest&&!P.pin&&!(typeof CINE!=='undefined'&&CINE.on)&&!(aiming&&P.cur==='sniper'&&adsS>.3)&&!(P.cur==='rpg')&&P.cur!=='minigun'&&(view==='fp'||(RD2[P.cur]&&adsS>.55));
+  const on=state==='play'&&gunIn&&!P.car&&!P.ac&&!P.swim&&!P.dive&&!P.prone&&!P.arrest&&!P.pin&&!(typeof CINE!=='undefined'&&CINE.on)&&!(aiming&&P.cur==='sniper'&&adsS>.3)&&!(P.cur==='rpg')&&(view==='fp'||(RD2[P.cur]&&adsS>.55));
   VM2.on=on;VM2.g.visible=on;
-  if(!on){if(vm2Tip){vmGun.add(vmTip);vm2Tip=false;}return;}
+  if(!on){if(vm2Tip){vmGun.add(vmTip);vm2Tip=false;}if(VM2.cx){VM2.cx=false;const c=$('cross');if(c)c.style.opacity='';}if(VM2.hid){VM2.hid=false;if(view==='tp'&&!P.car&&!P.ac&&!P.inRoom&&state==='play'&&!(typeof CINE!=='undefined'&&CINE.on))P.model.g.visible=true;}return;}
   if(VM2.k!==P.cur)vm2Build(P.cur);const R=VM2.parts.root;if(!R)return;
   if(!vm2Tip&&VM2.gun){VM2.gun.add(vmTip);vm2Tip=true;}
   vm.visible=false;if(typeof vmL!=='undefined'&&vmL)vmL.visible=false;
   /* 정조준 위치: 레드닷 중심이 화면 정중앙, 눈에서 약 16cm */
-  const D=VM2.parts.opt?((GRIP[P.cur]||{}).s==='pistol'?.3:.29):.26,ax=0,ay=-VM2.parts.sightY,az=VM2.parts.sightZ-D;
+  const D=VM2.parts.opt?((GRIP[P.cur]||{}).s==='pistol'?.3:P.cur==='minigun'?.5:.29):.26,ax=VM2.parts.sightX||0,ay=-VM2.parts.sightY,az=VM2.parts.sightZ-D;
   const pist=(GRIP[P.cur]||{}).s==='pistol';
   const hx=pist?.13:.15,hy=ay-(pist?.1:.085),hz=az-(pist?.05:.1);
   const e=view==='fp'?(RD2[P.cur]?adsS*adsS*(3-2*adsS):0):1;
@@ -12895,7 +12898,9 @@ function vm2Update(dt){const w=GUN[P.cur],gunIn=P.cur!=='fist'&&w&&w.g&&!w.throw
   R.position.set(hx*(1-e)+ax*e+bx+VM2.sw.x*.35-run*.05,hy*(1-e)+ay*e+by-VM2.sw.y*.3-rl*.07-dr*.25-run*.035,hz*(1-e)+az*e+rc*(.028-e*.008)+run*.02);
   R.rotation.set(rc*(.09-e*.05)-rl*.55-run*.55+VM2.sw.y*.6-dr*.6,Math.PI+(1-e)*.05+VM2.sw.x*.8+run*.35,(1-e)*-.06+rl*.35+run*.65+Math.sin(ph)*.012*bobK);
   const rd=document.getElementById('rdot');if(rd&&!rd.hidden)rd.hidden=true;if(typeof ADSDOT!=='undefined'&&ADSDOT)ADSDOT.style.display='none';
-  const cr=$('cross');if(cr)cr.style.opacity=e>.5?0:'';}
+  const cr=$('cross');if(cr){const hide=e>.5&&(view==='fp'?adsS>.5:true);cr.style.opacity=hide?0:'';VM2.cx=hide;}
+  /* 3인칭 정조준 중엔 내 캐릭터 몸을 숨김(무기 바꾸기·투척 뒤에 몸이 다시 보이던 문제) */
+  if(view==='tp'&&P.model&&P.model.g.visible){P.model.g.visible=false;VM2.hid=true;}}
 {const _uc=updateCamera;updateCamera=function(dt){_uc(dt);try{vm2Update(dt);}catch(e){console.warn('vm2',e);}};}
 requestAnimationFrame(frame);
 })();
