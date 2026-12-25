@@ -1276,8 +1276,14 @@ let LODH=1;function buildCar2(kind){const LO=LODH>1;const{mx,mn,hy,ss,U,X,E,net,
       else if(bd.shape==='oval'){trim.push([from(el(.06,1,.55,.12,0,y,z+sg*.004,18,8)),ch],[from(el(.05,1,.5,.14,0,y,z+sg*.006,18,8)),c]);}
       else{trim.push([from(el(.045,1,1.25,.15,0,y,z+sg*.004,14,8)),ch],[from(el(.037,1,1.2,.18,0,y,z+sg*.006,14,8)),c]);}};
     put(yf,zf_,1);put(yr,zr_,-1);}
+  let DR=null;const cZ=(ZF+ZR)/2,cL=mn(ZF-ZR,3.2),dz0=cZ+cL*.42,dz1=dz0-mn(1.25,cL*.6);
+  if(!LO&&kind!=='bus'){try{const ylo=clr+.07,yhi=rt-.055,M=Math.max,dS=sd=>(x,y,z)=>M(W*.4-sd*x,z1_(z),z-dz0,ylo-y,y-yhi),z1_=z=>dz1-z;
+    const split=(list,f)=>{const a=[],b=[];for(const e of list){const t=e[0];if(!t||!t.I||!t.I.length){b.push(e);continue;}let ii=null,oo=null;try{ii=clip(t,f);oo=clip(t,(x,y,z)=>-f(x,y,z));}catch(er){b.push(e);continue;}if(ii.I.length)a.push([ii,e[1],e[2]]);if(oo.I.length)b.push([oo,e[1],e[2]]);}return[a,b];};
+    const S1=[split(paint_,dS(1)),split(glass,dS(1)),split(trim,dS(1))],S2=[split(paint_,dS(-1)),split(glass,dS(-1)),split(trim,dS(-1))],S0=S1.map(p=>split(p[1],dS(-1))[1]);
+    const G3=a=>({body:geo(a[0]),glass:geo(a[1]),trim:geo(a[2])});
+    DR={z0:dz0,z1:dz1,W,door:{1:G3(S1.map(p=>p[0])),'-1':G3(S2.map(p=>p[0]))},cut:{1:G3(S1.map(p=>p[1])),'-1':G3(S2.map(p=>p[1])),0:G3(S0)}};}catch(e){console.error('door split',kind,e);DR=null;}}
   const D=CAR_DEF[kind]||CAR_DEF[CAR_ALIAS[kind]]||CAR_DEF.sedan,P0=geo(paint_);
-  return{body:P0,trim:geo(trim),glass:geo(glass),lite:geo(lite),wheel:WG,wfar:mergeG(far),wpos:[[W-wd/2-.012,wz[0]],[-(W-wd/2-.012),wz[0]],[W-wd/2-.012,wz[1]],[-(W-wd/2-.012),wz[1]]],wr,rt,cabZ:(ZF+ZR)/2,by:D.by,bh:D.bh,cabL:mn(ZF-ZR,3.2),drv:[W*.42,top(0),ZF-1.12],int:carInterior(kind,K,{W,L,ZF,ZR,RF,RR,rt,gw,clr,top,sx:W*.42,sy:top(0)-.28,sz:ZF-1.12+.2})};}
+  return{dr:DR,body:P0,trim:geo(trim),glass:geo(glass),lite:geo(lite),wheel:WG,wfar:mergeG(far),wpos:[[W-wd/2-.012,wz[0]],[-(W-wd/2-.012),wz[0]],[W-wd/2-.012,wz[1]],[-(W-wd/2-.012),wz[1]]],wr,rt,cabZ:(ZF+ZR)/2,by:D.by,bh:D.bh,cabL:mn(ZF-ZR,3.2),drv:[W*.42,top(0),ZF-1.12],int:carInterior(kind,K,{W,L,ZF,ZR,RF,RR,rt,gw,clr,top,sx:W*.42,sy:top(0)-.28,sz:ZF-1.12+.2,dz0,dz1})};}
 function mergeG(gs){let n=0;for(const g of gs)n+=g.attributes.position.count;const out=new THREE.BufferGeometry();for(const k of['position','normal','color']){const a=new Float32Array(n*3);let o=0;for(const g of gs){a.set(g.attributes[k].array,o);o+=g.attributes[k].array.length;}out.setAttribute(k,new THREE.BufferAttribute(a,3));}out.computeBoundingSphere();return out;}
 function buildBus2(){const{mx,mn,hy,ss,X,E,net,mir,clip,off,geo,from,quads}=SDF,L=11,W=1.27,H=3.05,wz=[L/2-2.2,-L/2+2.6],wr=.48,ra=.57,trim=[],paint_=[],glass=[],lite=[];
   const f=(x,y,z)=>{const u=x/W;return X(X(x-(W-.05*ss(2.2,3,y)),y-(H-.05*u*u),.16),X(mx(z-(L/2-.09*u*u-.12*ss(1.5,3,y)),-z-(L/2-.05*u*u)),.28-y,.1),.14);};
@@ -1301,7 +1307,7 @@ const swapGeo=(o,n)=>{for(const k in n.attributes)o.setAttribute(k,n.attributes[
 const BOOTQ=[];let bootOn=false;function bootJob(f,first){first?BOOTQ.unshift(f):BOOTQ.push(f);if(!bootOn){bootOn=true;const go=()=>{const q=BOOTQ.shift();if(!q){bootOn=false;return;}try{q();}catch(e){console.error(e);}setTimeout(go,isTouch?70:25);};setTimeout(go,60);}}
 const emptyG=()=>{const g=new THREE.BufferGeometry();for(const k of['position','normal','color'])g.setAttribute(k,new THREE.BufferAttribute(new Float32Array(9),3));g.computeBoundingSphere();return g;};
 buildCar=function(kind){const g=CARGEO_OLD(kind);Object.assign(g,{glass:emptyG(),lite:emptyG(),wfar:emptyG(),lob:g.body,lot:g.trim,ready:false});if(kind!=='bus'&&!CARX[kind])return g;
- bootJob(()=>{const n=kind==='bus'?buildBus2():buildCar2(kind);let lo=null;if(kind!=='bus'){LODH=2.05;try{lo=buildCar2(kind);}catch(e){console.error(e);}LODH=1;}for(const k of['body','trim','glass','lite','wfar'])swapGeo(g[k],n[k]);g.lob=lo?lo.body:null;g.lot=lo?lo.trim:null;for(const k of['wheel','wpos','wr','rt','cabZ','cabL','drv','int'])if(n[k]!==undefined)g[k]=n[k];g.ready=true;});return g;};
+ bootJob(()=>{const n=kind==='bus'?buildBus2():buildCar2(kind);let lo=null;if(kind!=='bus'){LODH=2.05;try{lo=buildCar2(kind);}catch(e){console.error(e);}LODH=1;}for(const k of['body','trim','glass','lite','wfar'])swapGeo(g[k],n[k]);g.lob=lo?lo.body:null;g.lot=lo?lo.trim:null;for(const k of['wheel','wpos','wr','rt','cabZ','cabL','drv','int','dr'])if(n[k]!==undefined)g[k]=n[k];g.ready=true;});return g;};
 
 /* ================= v147: 자동차 실내 (좌석·대시보드·계기판·핸들·도어트림·천장) ================= */
 const INTC={def:{seat:'#2b2a2c',acc:'#3a393c',dash:'#1c1d20',trim:'#2e2f33',carp:'#1a1a1c',roof:'#8d8a84',st:'#141517',met:'#9aa0a8'}};
@@ -1318,12 +1324,13 @@ const intTex=(()=>{const c=document.createElement('canvas');c.width=512;c.height
 const matIntPanel=new THREE.MeshBasicMaterial({map:intTex,toneMapped:false});
 function intPanelGeo(gx,gy,gz,gw_,gh_,cx_,cy_,cz,cw,chh,tilt){/* 계기판 + 화면: 운전자(-z) 쪽을 향함 */const P=[],U=[],q=(x,y,z,w,h,u0,u1,t)=>{const c=Math.cos(t),s_=Math.sin(t),p=(a,b)=>[x+a,y+b*c,z+b*s_];const A=p(w/2,-h/2),B=p(-w/2,-h/2),C=p(-w/2,h/2),D=p(w/2,h/2);P.push(...A,...B,...C,...A,...C,...D);U.push(u0,0,u1,0,u1,1,u0,0,u1,1,u0,1);};
   q(gx,gy,gz,gw_,gh_,0,.5,tilt);q(cx_,cy_,cz,cw,chh,.5,1,tilt*1.4);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();return g;}
-function carInterior(kind,K,o){try{const C=Object.assign({},INTC.def,K.int||{}),{W,ZF,ZR,RF,RR,rt,gw,clr,top,sx,sy,sz}=o,two=!!K.two||kind==='sports'||kind==='coupe',cargo=!!K.cargo,bed=!!K.bed,P=[];
+function carInterior(kind,K,o){try{const C=Object.assign({},INTC.def,K.int||{}),{W,ZF,ZR,RF,RR,rt,gw,clr,top,sx,sy,sz}=o,DC={1:[],'-1':[]},dz0=o.dz0===undefined?1e9:o.dz0,dz1=o.dz1===undefined?1e9:o.dz1,inD=z=>z>dz1&&z<dz0,two=!!K.two||kind==='sports'||kind==='coupe',cargo=!!K.cargo,bed=!!K.bed,P=[];
   const B=(w,h,d,x,y,z,col,rx,ry,rz)=>P.push([bx(w,h,d,x,y,z,rx,ry,rz),col]),Cy=(r0,r1,h,n,x,y,z,col,rx,ry,rz)=>P.push([cy(r0,r1,h,n,x,y,z,rx,ry,rz),col]);
   const fy=clr+.16,zf=ZF-.04,zr=cargo||bed?Math.max(ZR,sz-.62):ZR+.04,mid=(zf+zr)/2,iw=gw-.05;
   /* 바닥 · 천장 */B(2*iw+.1,.05,zf-zr+.1,0,fy,mid,C.carp);if(!cargo)B(2*gw-.3,.03,Math.max(.4,RF-RR-.15),0,rt-.075,(RF+RR)/2,C.roof);
-  /* 도어 트림: 앞뒤로 나눠 높이를 차체 선에 맞춤 */const N=5;for(let i=0;i<N;i++){const z0=zr+(zf-zr)*i/N,z1=zr+(zf-zr)*(i+1)/N,zc=(z0+z1)/2,ty=top(zc)-.012;for(const g of[1,-1]){B(.07,ty-fy,z1-z0+.005,g*iw,(fy+ty)/2,zc,C.trim);B(.09,.03,z1-z0+.005,g*(iw+.02),ty,zc,C.dash);}}
-  for(const g of[1,-1]){const zc=sz+.12,ty=top(zc);B(.07,.06,.55,g*(iw-.06),ty-.2,zc,C.acc);B(.02,.03,.12,g*(iw-.04),ty-.1,zc+.25,C.met);Cy(.07,.07,.02,14,g*(iw-.035),fy+.18,zc+.15,'#0c0c0d',0,0,Math.PI/2);
+  /* 도어 트림: 앞뒤로 나눠 높이를 차체 선에 맞춤 */const zb=[zr];for(let i=1;i<6;i++)zb.push(zr+(zf-zr)*i/6);for(const q of[dz1,dz0])if(q>zr+.05&&q<zf-.05)zb.push(q);zb.push(zf);zb.sort((a,b)=>a-b);
+  for(let i=0;i<zb.length-1;i++){const z0=zb[i],z1=zb[i+1];if(z1-z0<.02)continue;const zc=(z0+z1)/2,ty=top(zc)-.012;for(const g of[1,-1]){const T=inD(zc)?DC[g]:P;T.push([bx(.07,ty-fy,z1-z0+.005,g*iw,(fy+ty)/2,zc),C.trim],[bx(.09,.03,z1-z0+.005,g*(iw+.02),ty,zc),C.dash]);}}
+  for(const g of[1,-1]){const zc=sz+.12,ty=top(zc),T=inD(zc)?DC[g]:P;T.push([bx(.07,.06,.55,g*(iw-.06),ty-.2,zc),C.acc],[bx(.02,.03,.12,g*(iw-.04),ty-.1,zc+.25),C.met],[cy(.07,.07,.02,14,g*(iw-.035),fy+.18,zc+.15,0,0,Math.PI/2),'#0c0c0d']);
     if(!two&&!cargo&&!bed&&sz-1.05>ZR+.2){const zr2=sz-1.0,t2=top(zr2);B(.07,.06,.45,g*(iw-.06),t2-.2,zr2,C.acc);}}
   /* 뒤 벽 */B(2*iw,top(zr)-fy,.06,0,(fy+top(zr))/2,zr,C.trim);
   /* 대시보드 */const tz=top(ZF)-.03,dz=ZF-.3;B(2*iw,tz-fy-.05,.08,0,(fy+tz)/2-.02,ZF-.08,C.dash);B(2*iw-.02,.2,.44,0,tz-.1,dz,C.dash);B(2*iw-.04,.04,.42,0,tz,dz,C.acc);
@@ -1341,10 +1348,10 @@ function carInterior(kind,K,o){try{const C=Object.assign({},INTC.def,K.int||{}),
   for(const g of[1,-1])Cy(.035,.035,.02,12,g*.06,fy+.255,sz+.12,'#050506');B(.18,.12,.05,0,tz-.62,dz-.32,C.dash);
   /* 뒷좌석 */if(!two&&!cargo&&!bed&&sz-1.05>ZR+.25){const rz=sz-.98,bw=2*iw-.18;B(bw,.13,.5,0,sy-.15,rz,C.seat);B(bw,.56,.13,0,sy+.15,rz-.3,C.seat,-.22);for(const x of[-bw/3,0,bw/3])B(.25,.15,.09,x,sy+.5,rz-.39,C.seat,-.15);B(.2,.05,.4,0,sy-.05,rz-.02,C.acc);
     if(RR<rz-.4)B(2*iw-.1,.03,.35,0,top(ZR)+.0,ZR+.25,C.trim);}
-  else if(two&&!cargo&&!bed){B(2*iw,.36,.08,0,sy+.05,zr+.16,C.trim);B(2*iw-.1,.04,.3,0,sy+.25,zr+.08,C.acc);}
+  else if(two&&!cargo&&!bed){const ty2=Math.min(top(zr),top(zr+.3))-.05,hb=Math.max(.1,Math.min(.36,ty2-(sy-.13)));B(2*iw,hb,.08,0,sy-.13+hb/2,zr+.16,C.trim);B(2*iw-.1,.03,.26,0,Math.min(sy+.25,ty2-.02),zr+.1,C.acc);}
   /* 룸미러 · 햇빛가리개 */if(!cargo){B(.24,.065,.025,0,rt-.15,RF-.12,'#0e0f10');B(.2,.045,.01,0,rt-.15,RF-.134,'#7f8c99');for(const g of[1,-1])B(.48,.012,.2,g*sx,rt-.09,RF-.18,C.roof);}
-  const geo_=merge(P);geo_.computeBoundingSphere();
-  const pan=intPanelGeo(sx,tz+.05,dz-.235,.38,.115,0,tz-.25,dz-.322,.24,.16,-.25);return{geo:geo_,pan};}catch(e){console.error('interior',e);return null;}}
+  const mg=L=>{const g=merge(L);g.computeBoundingSphere();return g;},A1=DC[1],A2=DC['-1'];const geo_=mg(P.concat(A1,A2)),v={1:mg(P.concat(A2)),'-1':mg(P.concat(A1)),0:mg(P)},dc={1:A1.length?mg(A1):null,'-1':A2.length?mg(A2):null};
+  const pan=intPanelGeo(sx,tz+.05,dz-.235,.38,.115,0,tz-.25,dz-.322,.24,.16,-.25);return{geo:geo_,pan,v,dc};}catch(e){console.error('interior',e);return null;}}
 /* 유리·불빛·바퀴·운전자 붙이기 */
 const CARW=[];
 function carExtra(g,geo,c){if(!geo||!geo.glass)return null;const ex=new THREE.Group();const m=(G,M,cs)=>{const q=new THREE.Mesh(G,M);q.castShadow=!!cs;ex.add(q);return q;};const gl=m(geo.glass,matCarGlass);gl.renderOrder=1;m(geo.lite,matCarLite);const wf=m(geo.wfar,matTrim,1),ws=[];
@@ -13044,6 +13051,20 @@ function htrTick(dt){HTR.t-=dt;const lim=isTouch?8:12;
 {const _cc=carCollisions;carCollisions=function(){const saved=[];for(const c of cars){if(c.htr){saved.push([c,c.x,c.z]);}}_cc();for(const[c,x,z]of saved)if(c.htr&&Math.hypot(c.x-x,c.z-z)>1.2)c.touched=true;};}
 
 {const _sc=spawnCar;spawnCar=function(x,z,h,kind,npc,dir,col){const c=_sc(x,z,h,kind,npc,dir,col);try{if(!npc&&c&&state==='play'&&!P.inRoom&&P.y-groundY0(P.x,P.z)>1.5&&Math.hypot(x-P.x,z-P.z)<25){const d=deckAt(x,z,P.y+1.5);if(d!==null&&Math.abs(d-P.y)<3.5){c.y=d+.02;c.g.position.y=c.y;}}}catch(e){}return c;};}
+
+/* ================= v148: 문을 열면 차체에서 진짜 문이 떨어져 나와 열리고, 안쪽 실내가 보임 ================= */
+function carMeshes(c){const u=c.g.userData,g0=CARGEO[c.kind];if(!u.tm)for(const o of c.g.children)if(o.isMesh&&o!==c.body&&(o.geometry===g0.trim||o.geometry===g0.lot))u.tm=o;
+  if(!u.glm&&u.ex)for(const o of u.ex.children)if(o.isMesh&&o.material===matCarGlass){u.glm=o;break;}return u;}
+function applyDoorCut(c){const g0=CARGEO[c.kind],D=g0&&g0.dr;if(!D)return;const u=carMeshes(c),o=u.dopen||{},a=(o[1]||0)>0,b=(o[-1]||0)>0,k=a&&b?0:a?1:b?-1:null;
+  if(k===null){const far=!u.near&&g0.lob;c.body.geometry=far?g0.lob:g0.body;if(u.tm)u.tm.geometry=far?g0.lot:g0.trim;if(u.glm)u.glm.geometry=g0.glass;if(u.inm&&g0.int)u.inm.geometry=g0.int.geo;return;}
+  const C=D.cut[k];c.body.geometry=C.body;if(u.tm)u.tm.geometry=C.trim;if(u.glm)u.glm.geometry=C.glass;if(u.inm&&g0.int&&g0.int.v)u.inm.geometry=g0.int.v[k];}
+{const _md=makeDoor;makeDoor=function(c,side){side=side||1;const g0=CARGEO[c.kind];if(!c||c.kind==='bus'||!g0||!g0.ready||!g0.dr||!c.body)return _md(c,side);
+  try{if(!c.g.userData.near)carNear(c.g,true);const D=g0.dr,u=carMeshes(c);u.dopen=u.dopen||{};u.dopen[side]=(u.dopen[side]||0)+1;applyDoorCut(c);
+    const grp=new THREE.Group(),off=new THREE.Group();grp.position.set(side*D.W,0,D.z0);off.position.set(-side*D.W,0,-D.z0);grp.add(off);
+    const P_=D.door[side],bm=new THREE.Mesh(P_.body,c.dead?matBurnt:c.body.material);bm.castShadow=true;off.add(bm);off.add(new THREE.Mesh(P_.trim,matTrim));const gm=new THREE.Mesh(P_.glass,matCarGlass);gm.renderOrder=1;off.add(gm);
+    if(g0.int&&g0.int.dc&&g0.int.dc[side])off.add(new THREE.Mesh(g0.int.dc[side],matInt));
+    grp.userData={v2:1,car:c,side};c.g.add(grp);return grp;}catch(e){console.error('door',e);return _md(c,side);}};}
+{const _rd=removeDoor;removeDoor=function(d){if(!d)return;if(d.userData&&d.userData.v2){const c=d.userData.car,u=c.g.userData;if(d.parent)d.parent.remove(d);if(u.dopen){u.dopen[d.userData.side]=Math.max(0,(u.dopen[d.userData.side]||0)-1);}applyDoorCut(c);return;}return _rd(d);};}
 requestAnimationFrame(frame);
 })();
 </script>
