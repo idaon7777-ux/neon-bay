@@ -963,11 +963,11 @@ const matLeafC=leafShade(new THREE.MeshStandardMaterial({map:leafTex,vertexColor
 const leafDepth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:leafTex,alphaTest:.42});
 leafShade(matFrond,.06);matFrond.color.set(0xffffff);matFrond.vertexColors=true;matFrond.envMapIntensity=.5;
 let curLf=null;
-let lfWrap=function(g){return function(cx,cz){if(curLf)return g(cx,cz);const B=curLf=new Builder();let ch;try{ch=g(cx,cz);}finally{curLf=null;}try{const m=B.mesh(matLeafC,true,true);if(m){m.customDepthMaterial=leafDepth;ch.group.add(m);}}catch(e){}return ch;};}
+let lfWrap=function(g){return function(cx,cz){if(curLf)return g(cx,cz);const B=curLf=new Builder();let ch;try{ch=g(cx,cz);}finally{curLf=null;}try{const m=B.mesh(matLeafC,true,true);if(m){m.customDepthMaterial=leafDepth;ch.group.add(m);if(typeof rnClearOne==='function')rnClearOne(ch,m);}}catch(e){}return ch;};}
 /* 잎 카드 한 장: 중심, 바깥방향, 크기 */
 function card(B,c,d,w,h,roll,Q,col,nk){let ux=-d[2],uz=d[0],l=Math.hypot(ux,uz)||1;ux/=l;uz/=l;const uy=0,vx=d[1]*uz-d[2]*uy,vy=d[2]*ux-d[0]*uz,vz=d[0]*uy-d[1]*ux,cs=Math.cos(roll),sn=Math.sin(roll),A=[ux*cs+vx*sn,uy*cs+vy*sn,uz*cs+vz*sn],V=[vx*cs-ux*sn,vy*cs-uy*sn,vz*cs-uz*sn];const n0=[d[0]*.75,d[1]*.75+.45,d[2]*.75],nl=Math.hypot(...n0),n=n0.map(q=>q/nl),k=typeof col==='string'?C3(col):col,K=k.map(q=>q*nk),p=(a,b)=>[c[0]+A[0]*a*w+V[0]*b*h,c[1]+A[1]*a*w+V[1]*b*h,c[2]+A[2]*a*w+V[2]*b*h],U=(a,b)=>[Q[0]+.004+a*.492,Q[1]+.004+b*.492],q=[[p(-.5,-.5),U(0,0)],[p(.5,-.5),U(1,0)],[p(.5,.5),U(1,1)],[p(-.5,.5),U(0,1)]];for(const i of[0,1,2,0,2,3])B.v(q[i][0],n,K,q[i][1]);}
 const hs3=(x,z,i)=>{const s=Math.sin(x*12.9898+z*78.233+i*37.719)*43758.5453;return s-Math.floor(s);};
-function crown(B,x,y,z,rx,ry,n,sz,Q,col){for(let i=0;i<n;i++){const u=(i+.5)/n,h1=hs3(x,z,i),h2=hs3(z,x,i+50),yy=1-1.75*u,r=Math.sqrt(Math.max(0,1-yy*yy)),a=i*2.39996+h1,d=[Math.cos(a)*r,yy,Math.sin(a)*r],k=.58+.36*h2,t=[d[0]+(h1-.5)*.7,d[1]+(h2-.5)*.7,d[2]+(hs3(x,z,i+9)-.5)*.7],l=Math.hypot(...t);card(B,[x+d[0]*rx*k,y+d[1]*ry*k,z+d[2]*rx*k],t.map(q=>q/l),sz*(.85+h1*.4),sz*(.85+h1*.4),h2*6.28,Q,col,.62+.42*(d[1]*.5+.5)+(h2-.5)*.16);}}
+function crown(B,x,y,z,rx,ry,n,sz,Q,col){if(AG&&AG.size&&curCh&&aveCor(x,z,-.3))return;for(let i=0;i<n;i++){const u=(i+.5)/n,h1=hs3(x,z,i),h2=hs3(z,x,i+50),yy=1-1.75*u,r=Math.sqrt(Math.max(0,1-yy*yy)),a=i*2.39996+h1,d=[Math.cos(a)*r,yy,Math.sin(a)*r],k=.58+.36*h2,t=[d[0]+(h1-.5)*.7,d[1]+(h2-.5)*.7,d[2]+(hs3(x,z,i+9)-.5)*.7],l=Math.hypot(...t);card(B,[x+d[0]*rx*k,y+d[1]*ry*k,z+d[2]*rx*k],t.map(q=>q/l),sz*(.85+h1*.4),sz*(.85+h1*.4),h2*6.28,Q,col,.62+.42*(d[1]*.5+.5)+(h2-.5)*.16);}}
 const bark=(Pl,x,z,y0,y1,r0,r1,col,ox,oz,sg)=>{const n=sg||4;for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n;Pl.prism(x+(ox||0)*a*a,z+(oz||0)*a*a,y0+(y1-y0)*a,y0+(y1-y0)*b,(r0+(r1-r0)*a)*(i?1:1.35),r0+(r1-r0)*b,8,i%2?col:shadeHex(col,.9),(ox||0)*(b*b-a*a),(oz||0)*(b*b-a*a));}};
 const LQ=()=>isTouch?.68:1;
 function treeB(Pl,x,z,y,h,w,col,trunk,Q){const B=curLf,s=hs3(x,z,1),ox=(s-.5)*h*.12,oz=(hs3(x,z,2)-.5)*h*.12,th=h*.42;bark(Pl,x,z,y-.3,y+th,h*.032+.08,h*.02+.05,trunk||'#6b5846',ox,oz,3);const top=[x+ox,y+th,z+oz];for(let i=0;i<4;i++){const a=i*1.57+s*6,L=w*(.55+hs3(x,z,i+20)*.25);logSeg(Pl,[top[0],top[1]-h*.05*i,top[2]],[top[0]+Math.cos(a)*L,top[1]+h*(.16+.05*i),top[2]+Math.sin(a)*L],h*.012+.03,trunk||'#6b5846',5);}
@@ -3315,7 +3315,7 @@ function planWild(ch){const x0=ch.cx*CH,z0=ch.cz*CH;ch.wild={cabin:null,trail:[]
   ch.wild={cabin:{x:cx,z:cz,face:Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?2:0)},trail:pts};}
 function wildBlock(ch,x,z){const w=ch.wild;if(!w)return false;if(w.cabin&&Math.hypot(x-w.cabin.x,z-w.cabin.z)<11)return true;
   for(const p of w.trail)if(Math.hypot(x-p[0],z-p[1])<5)return true;return false;}
-function genWild(ch,Pl,rnd,r){const pk=a=>a[Math.floor(rnd()*a.length)];const x0=ch.cx*CH,z0=ch.cz*CH,parts=[],leaves=[],road=(x,z)=>Math.min(Math.abs(x-x0-7),Math.abs(z-z0-7))<10.5;
+function genWild(ch,Pl,rnd,r){const pk=a=>a[Math.floor(rnd()*a.length)];const x0=ch.cx*CH,z0=ch.cz*CH,parts=[],leaves=[],road=(x,z)=>(AG&&AG.size)?aveCor(x,z,1.5):Math.min(Math.abs(x-x0-7),Math.abs(z-z0-7))<10.5;
   /* boulders, scree, rock outcrops */
   for(let i=0;i<34;i++){const x=x0+r(1,99),z=z0+r(1,99);if(road(x,z)||wildBlock(ch,x,z)||riverDist(x,z)<10)continue;
     const big=rnd()<.25,s=big?r(1.3,3.2):r(.25,.9),y=meshH(x,z)-s*.35,g=rockGeo(rnd,s,r(.45,.8));g.rotateY(rnd()*6);g.translate(x,y,z);parts.push([g,pk(['#8a857c','#77736b','#9a958b','#6c6862','#8c8a82'])]);
@@ -3402,6 +3402,7 @@ for(const m of[grassIM,reedIM,flowerIM]){m.count=0;m.frustumCulled=false;m.recei
 const GS={x:1e9,z:1e9},gM=new THREE.Matrix4(),gQ=new THREE.Quaternion(),gS=new THREE.Vector3(),gP=new THREE.Vector3(),gE=new THREE.Euler(),gC=new THREE.Color();
 const GRASS_TINT=['#ffffff','#e8f0d0','#f4e9b8','#d6e6c0','#fff2cc'].map(h=>new THREE.Color(h)),FL_COL=['#ffffff','#f5d33a','#b78ee6','#ff6a7a','#ffffff','#f8f0a0'].map(h=>lin(h));
 function grassAt(x,z){ /* 0 none · 1 grass · 2 reeds */
+  if(AG&&AG.size&&aveCor(x,z,.4))return 0;
   const cx=Math.floor(x/CH),cz=Math.floor(z/CH),lx=x-cx*CH,lz=z-cz*CH;
   if(false){if(Math.min(Math.abs(lx-7),Math.abs(lz-7))<9.5)return 0;const dr=riverDist(x,z);if(dr<12.2)return 0;if(dr<17)return 2;
     const ch=chunks.get(ck(cx,cz));if(ch&&wildBlock2(ch,x,z))return 0;return 1;}
@@ -13271,6 +13272,16 @@ function rnGraph(polys){
     for(let i=edges.length-1;i>=0;i--){const e=edges[i];if(e.a===e.b&&e.L<30){edges.splice(i,1);rm++;continue;}if((deg[e.a]===1||deg[e.b]===1)&&!e.keep&&e.L<(e.cls===0?(e.L<1e9&&(()=>{const n=deg[e.a]===1?e.a:e.b;return[[8,0],[-8,0],[0,8],[0,-8]].every(([u,v])=>landAtXZ(nodes[n].x+u,nodes[n].z+v));})()?230:25):80)){edges.splice(i,1);rm++;}}if(!rm)break;}
   /* 막다른 길(keep) 은 너무 짧으면 제거 */
   {for(let i=edges.length-1;i>=0;i--){const e=edges[i];if(e.keep&&!e.conn&&e.L<22)edges.splice(i,1);}}
+  /* 5.2) 다른 길 바로 옆에서 끝나는 막다른 길 → 그 길에 이어 붙여 T자 교차로로 */
+  {const deg=new Map();for(const e of edges){deg.set(e.a,(deg.get(e.a)||0)+1);deg.set(e.b,(deg.get(e.b)||0)+1);}
+    const SG=new Map(),C2=50,add=(ei)=>{const e=edges[ei];for(let k=0;k<e.pts.length-1;k++){const a=e.pts[k],b=e.pts[k+1];const i0=Math.floor(Math.min(a[0],b[0])/C2),i1=Math.floor(Math.max(a[0],b[0])/C2),j0=Math.floor(Math.min(a[1],b[1])/C2),j1=Math.floor(Math.max(a[1],b[1])/C2);for(let u=i0;u<=i1;u++)for(let v=j0;v<=j1;v++){const kk=hk(u,v);let l=SG.get(kk);if(!l){l=[];SG.set(kk,l);}l.push([ei,k]);}}};
+    for(let i=0;i<edges.length;i++)add(i);
+    for(let ei=0;ei<edges.length;ei++){const e=edges[ei];for(const end of['a','b']){const n=e[end];if(deg.get(n)!==1)continue;const N0=nodes[n];let best=null;
+        for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){const l=SG.get(hk(Math.floor(N0.x/C2)+u,Math.floor(N0.z/C2)+v));if(!l)continue;for(const[fi,fk]of l){if(fi===ei)continue;const f=edges[fi];if(f.a===n||f.b===n||fk>=f.pts.length-1)continue;const p=f.pts[fk],q=f.pts[fk+1],dx=q[0]-p[0],dz=q[1]-p[1],L2=dx*dx+dz*dz||1e-9;let t=((N0.x-p[0])*dx+(N0.z-p[1])*dz)/L2;t=Math.max(0,Math.min(1,t));const px=p[0]+dx*t,pz=p[1]+dz*t,d=Math.hypot(px-N0.x,pz-N0.z);const lim=e.w/2+f.w/2+e.sw+7;if(d<lim&&(!best||d<best.d))best={fi,fk,t,px,pz,d};}}
+        if(!best)continue;const f=edges[best.fi];/* 끝점이 f 의 끝점과 가까우면 그 점에 붙임 */let tgt=null;for(const m of[f.a,f.b])if(Math.hypot(nodes[m].x-best.px,nodes[m].z-best.pz)<8)tgt=m;
+        if(tgt===null){/* f 를 둘로 나눔 */const P1=f.pts.slice(0,best.fk+1).concat([[best.px,best.pz]]),P2=[[best.px,best.pz]].concat(f.pts.slice(best.fk+1));const nn=nodes.length;nodes.push({x:best.px,z:best.pz,e:[]});
+          const lenOf=P=>{let L=0;for(let k=1;k<P.length;k++)L+=Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);return L;};const f2=Object.assign({},f,{a:nn,b:f.b,pts:P2,L:lenOf(P2)});f.b=nn;f.pts=P1;f.L=lenOf(P1);edges.push(f2);add(edges.length-1);tgt=nn;deg.set(nn,2);}
+        /* 막다른 길 끝을 대상 점까지 연장 */const tp=[nodes[tgt].x,nodes[tgt].z];if(end==='a'){e.pts.unshift(tp);e.a=tgt;}else{e.pts.push(tp);e.b=tgt;}let L=0;for(let k=1;k<e.pts.length;k++)L+=Math.hypot(e.pts[k][0]-e.pts[k-1][0],e.pts[k][1]-e.pts[k-1][1]);e.L=L;e.keep=false;deg.set(tgt,(deg.get(tgt)||0)+1);deg.set(n,0);}}}
   /* 5.5) 작은 외톨이 조각 제거 */
   {const adj=new Map();edges.forEach((e,i)=>{for(const n of[e.a,e.b]){let l=adj.get(n);if(!l){l=[];adj.set(n,l);}l.push(i);}});const comp=new Array(edges.length).fill(-1);let cid=0;const tot=[];
     for(let i=0;i<edges.length;i++){if(comp[i]>=0)continue;let L=0;const st=[i];comp[i]=cid;while(st.length){const j=st.pop();L+=edges[j].L;for(const n of[edges[j].a,edges[j].b])for(const k of adj.get(n))if(comp[k]<0){comp[k]=cid;st.push(k);}}tot.push(L);cid++;}
@@ -13381,8 +13392,31 @@ function rnFitRect(a,b,c,d,cx,cz){if(rnSvcHit(a,b,c,d,cx,cz))return null;if(!AG.
 {const _hb=hwyBlock;hwyBlock=function(a,b,c,d){return _hb(a,b,c,d)||(AG.size>0&&aveRect(Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d),.4));};}
 /* 언덕: 도로 근처는 평평하게 (도로가 흙에 묻히지 않게) */
 function rnHillF(x,z){if(typeof NET==='undefined'||!NET.ready)return 1;const nb=rnNearest(x,z,32);if(!nb)return 1;const E=NET.edges[nb.e],t=Math.max(0,Math.min(1,(nb.d-(E.hw+E.sw+1.5))/14));return t*t*(3-2*t);}
+/* ---------- 도로 청소: 청크 안에서 차도·인도 위를 덮는 모든 잔여물(잔디·흙·나뭇잎·소품) 제거 ---------- */
+function rnRoadMask(ch){const x0=ch.cx*CH,z0=ch.cz*CH,M=new Uint8Array(CH*CH);let any=false;
+  for(let j=0;j<CH;j++)for(let i=0;i<CH;i++){const x=x0+i+.5,z=z0+j+.5,a=AG.get(agk(Math.floor(x/AGC),Math.floor(z/AGC)));if(!a)continue;let v=0;
+    for(const s of a){if(s.e===undefined)continue;const E=NET.edges[s.e],d2=segD2(s,x,z),hw=E.hw;if(d2<(hw-.1)*(hw-.1)){v=2;break;}const r1=hw+Math.min(E.sw*.5,1.6);if(d2<r1*r1)v=1;}
+    if(v){M[j*CH+i]=v;any=true;}}
+  return any?M:null;}
+function* rnClearRoads(ch){if(!NET.ready||!ATOUCH.has(ch.key))return;const M=ch._mask||(ch._mask=rnRoadMask(ch));if(!M)return;const x0=ch.cx*CH,z0=ch.cz*CH,mk=(x,z)=>{const i=Math.floor(x-x0),j=Math.floor(z-z0);if(i<0||j<0||i>=CH||j>=CH)return 0;return M[j*CH+i];};
+  const meshes=[];ch.group.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&o.geometry&&o.geometry.attributes&&o.geometry.attributes.position)meshes.push(o);});ch.group.updateMatrixWorld(true);
+  const v=new THREE.Vector3(),top=RY+.012;let n=0;
+  for(const m of meshes){const g=m.geometry,pa=g.attributes.position,A=pa.array,idx=g.index;if(idx)continue;const ident=m.matrixWorld.equals(new THREE.Matrix4());let changed=false;const cnt=pa.count;
+    const W=ident?A:(()=>{const o=new Float32Array(A.length);for(let k=0;k<cnt;k++){v.fromArray(A,k*3).applyMatrix4(m.matrixWorld);o[k*3]=v.x;o[k*3+1]=v.y;o[k*3+2]=v.z;}return o;})();
+    for(let t=0;t+2<cnt;t+=3){const a=t*3,b=a+3,c=a+6,ya=W[a+1],yb=W[b+1],yc=W[c+1],mx=Math.max(ya,yb,yc),mn=Math.min(ya,yb,yc);if(mx<=top||mn>9)continue;
+      const cx=(W[a]+W[b]+W[c])/3,cz=(W[a+2]+W[b+2]+W[c+2])/3,cy=(ya+yb+yc)/3;let del=false;
+      if(cy<9&&mk(cx,cz)>=1)del=true;else if((ya>top&&mk(W[a],W[a+2])===2)||(yb>top&&mk(W[b],W[b+2])===2)||(yc>top&&mk(W[c],W[c+2])===2))del=true;
+      if(del){for(let q=1;q<3;q++){A[(t+q)*3]=A[t*3];A[(t+q)*3+1]=A[t*3+1];A[(t+q)*3+2]=A[t*3+2];}changed=true;n++;}}
+    if(changed){pa.needsUpdate=true;g.computeBoundingSphere();}yield 0;}
+  /* 충돌체도 정리 (건물 제외) */for(let i=ch.col.length-1;i>=0;i--){const c=ch.col[i];if(c.x1-c.x0>14||c.z1-c.z0>14)continue;if(mk((c.x0+c.x1)/2,(c.z0+c.z1)/2)>=1)ch.col.splice(i,1);}
+  ch._cleared=n;}
+function rnClearOne(ch,m){try{if(!NET.ready||!ch||!ATOUCH.has(ch.key))return;const M=ch._mask||(ch._mask=rnRoadMask(ch));if(!M)return;const x0=ch.cx*CH,z0=ch.cz*CH,mk=(x,z)=>{const i=Math.floor(x-x0),j=Math.floor(z-z0);if(i<0||j<0||i>=CH||j>=CH)return 0;return M[j*CH+i];};
+  const pa=m.geometry.attributes.position,A=pa.array,top=RY+.012;let ch_=false;for(let t=0;t+2<pa.count;t+=3){const a=t*3,b=a+3,c=a+6,ya=A[a+1],yb=A[b+1],yc=A[c+1];if(Math.max(ya,yb,yc)<=top||Math.min(ya,yb,yc)>11)continue;const cx=(A[a]+A[b]+A[c])/3,cz=(A[a+2]+A[b+2]+A[c+2])/3;
+    if(mk(cx,cz)>=1||mk(A[a],A[a+2])===2||mk(A[b],A[b+2])===2||mk(A[c],A[c+2])===2){for(let q=1;q<3;q++){A[(t+q)*3]=A[a];A[(t+q)*3+1]=A[a+1];A[(t+q)*3+2]=A[a+2];}ch_=true;}}
+  if(ch_){pa.needsUpdate=true;m.geometry.computeBoundingSphere();}}catch(e){}}
 /* ---------- 청크마다 도로 그리기: 아스팔트 · 차선 · 중앙분리대 · 인도 · 교차로 · 횡단보도 · 신호등 · 가로등 · 가로수 · 노상주차 ---------- */
-const RY=.165,SWH=.15;/* 노면 높이, 연석 높이 */
+const RY=.165,SWH=.15;
+function rnInCarr(x,z,ex){const a=AG.get(agk(Math.floor(x/AGC),Math.floor(z/AGC)));if(!a)return false;for(const s of a){if(s.e===undefined||s.e===ex)continue;const hw=NET.edges[s.e].hw-.05;if(segD2(s,x,z)<hw*hw)return true;}return false;}/* 노면 높이, 연석 높이 */
 function rnBeam(B,p,q,y0,y1,wd,col){/* 임의 방향 막대 (가로등 팔 등) */const dx=q[0]-p[0],dz=q[1]-p[1],l=Math.hypot(dx,dz)||1,nx=-dz/l*wd,nz=dx/l*wd;
   const A=[p[0]+nx,y0,p[1]+nz],Bq=[q[0]+nx,y0,q[1]+nz],C=[q[0]-nx,y0,q[1]-nz],D=[p[0]-nx,y0,p[1]-nz],A2=[A[0],y1,A[2]],B2=[Bq[0],y1,Bq[2]],C2=[C[0],y1,C[2]],D2=[D[0],y1,D[2]];
   fq(B,A2,B2,C2,D2,col,[0,1,0]);fq(B,D,C,Bq,A,col,[0,-1,0]);fq(B,A,Bq,B2,A2,col,[nx,0,nz]);fq(B,C,D,D2,C2,col,[-nx,0,-nz]);fq(B,Bq,C,C2,B2,col,[dx,0,dz]);fq(B,D,A,A2,D2,col,[-dx,0,-dz]);}
@@ -13396,17 +13430,23 @@ function rnDrawEdgeSeg(G,E,k,ch){const c=E.cum,s0=Math.max(c[k],E.sA),s1=Math.mi
   {const a=P(A,hw,RY),b=P(B,hw,RY),cc=P(B,-hw,RY),d=P(A,-hw,RY);fq(G.R,a,b,cc,d,ASPH,[0,1,0],[uvq(a),uvq(b),uvq(cc),uvq(d)]);}
   /* 차선 표시 */
   const Y2=RY+.012,W='#e8e6df',YL='#e0b53a';
-  if(E.cls<=1){if(E.med){/* 중앙분리대: 연석 + 잔디 + 꽃 */const m=1.25,t=RY+.17;fq(G.P,P(A,m,t),P(B,m,t),P(B,-m,t),P(A,-m,t),'#7d9a4a',[0,1,0]);fq(G.P,P(A,m,RY),P(B,m,RY),P(B,m,t),P(A,m,t),'#bdb8ad',[A.n[0],0,A.n[1]]);fq(G.P,P(B,-m,RY),P(A,-m,RY),P(A,-m,t),P(B,-m,t),'#bdb8ad',[-A.n[0],0,-A.n[1]]);
-      for(let s=Math.ceil(s0/7)*7;s<s1-1.6;s+=7){const fl=['#c9506f','#d27148','#a8579a','#d39a4a'][Math.floor(s/7+E.id)%4];rnStripe(G.P,E,s,s+1.6,-.45,.45,t+.03,'#5a4636');rnStripe(G.P,E,s+.2,s+1.4,-.3,.3,t+.06,fl);}}
+  if(E.cls<=1){if(E.med){/* 중앙분리대: 연석 + 잔디 + 꽃 (다른 길 차도와 겹치는 조각은 뺌) */const m=1.25,t=RY+.17;{const L=s1-s0,nP=Math.max(1,Math.ceil(L/2));let pa=A;for(let ip=1;ip<=nP;ip++){const sb=s0+L*ip/nP,pb=ip===nP?B:(()=>{const q=rnAt(E,sb);return{x:q.x,z:q.z,n:[-q.uz,q.ux]};})();if(!rnInCarr((pa.x+pb.x)/2,(pa.z+pb.z)/2,E.id)){fq(G.P,P(pa,m,t),P(pb,m,t),P(pb,-m,t),P(pa,-m,t),'#7d9a4a',[0,1,0]);fq(G.P,P(pa,m,RY),P(pb,m,RY),P(pb,m,t),P(pa,m,t),'#bdb8ad',[pa.n[0],0,pa.n[1]]);fq(G.P,P(pb,-m,RY),P(pa,-m,RY),P(pa,-m,t),P(pb,-m,t),'#bdb8ad',[-pa.n[0],0,-pa.n[1]]);}pa=pb;}}
+      for(let s=Math.ceil(s0/7)*7;s<s1-1.6;s+=7){{const q_=rnAt(E,s+.8);if(rnInCarr(q_.x,q_.z,E.id))continue;}const fl=['#c9506f','#d27148','#a8579a','#d39a4a'][Math.floor(s/7+E.id)%4];rnStripe(G.P,E,s,s+1.6,-.45,.45,t+.03,'#5a4636');rnStripe(G.P,E,s+.2,s+1.4,-.3,.3,t+.06,fl);}}
     else{rnStripe(G.R,E,s0,s1,.07,.19,Y2,YL);rnStripe(G.R,E,s0,s1,-.19,-.07,Y2,YL);}
     rnStripe(G.R,E,s0,s1,hw-.55,hw-.4,Y2,W);rnStripe(G.R,E,s0,s1,-hw+.4,-hw+.55,Y2,W);
     if(E.lanes>1){const m=E.med?1.25:0,q=m+(hw-m)*.5;for(let s=Math.ceil(s0/9)*9;s<s1;s+=9){const e=Math.min(s+3.5,s1);rnStripe(G.R,E,s,e,q-.07,q+.07,Y2,W);rnStripe(G.R,E,s,e,-q-.07,-q+.07,Y2,W);}}}
-  /* 인도 (양쪽) + 바깥 띠 */
+  /* 인도 (양쪽) + 바깥 띠: 2m 조각으로 나눠 다른 길 차도 위에 올라가는 조각은 빼기 */
   const grass=RN_GRASS.has(E.style),top=RY+SWH;
-  for(const sd of[1,-1]){const i0=sd*hw,i1=sd*(hw+sw),o1=sd*(hw+sw+1.3);const a=P(A,i0,top),b=P(B,i0,top),cc=P(B,i1,top),d=P(A,i1,top);
-    if(sd>0)fq(G.W,a,b,cc,d,SIDEWALK,[0,1,0],[uvq(a),uvq(b),uvq(cc),uvq(d)]);else fq(G.W,d,cc,b,a,SIDEWALK,[0,1,0],[uvq(d),uvq(cc),uvq(b),uvq(a)]);
-    fq(G.P,P(A,i0,RY),P(B,i0,RY),P(B,i0,top),P(A,i0,top),'#a9a59c',[-sd*A.n[0],0,-sd*A.n[1]]);
-    fq(G.P,P(A,i1,top),P(B,i1,top),P(B,o1,.21),P(A,o1,.21),grass?'#6e8f4c':'#b9b2a6',[0,1,0]);}
+  {const L=s1-s0,nP=Math.max(1,Math.ceil(L/2));let pa=A;
+    for(let ip=1;ip<=nP;ip++){const sb=s0+L*ip/nP,pb=ip===nP?B:(()=>{const q=rnAt(E,sb);return{x:q.x,z:q.z,n:[-q.uz,q.ux]};})();
+      for(const sd of[1,-1]){const i0=sd*hw,i1=sd*(hw+sw),o1=sd*(hw+sw+1.3),mid=sd*(hw+sw*.5),cxm=(pa.x+pb.x)/2+(pa.n[0]+pb.n[0])/2*mid,czm=(pa.z+pb.z)/2+(pa.n[1]+pb.n[1])/2*mid;
+        const ix=(pa.x+pb.x)/2+(pa.n[0]+pb.n[0])/2*sd*(hw+.35),iz=(pa.z+pb.z)/2+(pa.n[1]+pb.n[1])/2*sd*(hw+.35),ox_=(pa.x+pb.x)/2+(pa.n[0]+pb.n[0])/2*sd*(hw+sw-.2),oz_=(pa.z+pb.z)/2+(pa.n[1]+pb.n[1])/2*sd*(hw+sw-.2);
+        if(!rnInCarr(cxm,czm,E.id)&&!rnInCarr(ix,iz,E.id)&&!rnInCarr(ox_,oz_,E.id)&&!rnInCarr(pa.x+pa.n[0]*sd*(hw+sw*.5),pa.z+pa.n[1]*sd*(hw+sw*.5),E.id)&&!rnInCarr(pb.x+pb.n[0]*sd*(hw+sw*.5),pb.z+pb.n[1]*sd*(hw+sw*.5),E.id)){const a=P(pa,i0,top),b=P(pb,i0,top),cc=P(pb,i1,top),d2=P(pa,i1,top);
+          if(sd>0)fq(G.W,a,b,cc,d2,SIDEWALK,[0,1,0],[uvq(a),uvq(b),uvq(cc),uvq(d2)]);else fq(G.W,d2,cc,b,a,SIDEWALK,[0,1,0],[uvq(d2),uvq(cc),uvq(b),uvq(a)]);
+          fq(G.P,P(pa,i0,RY),P(pb,i0,RY),P(pb,i0,top),P(pa,i0,top),'#a9a59c',[-sd*pa.n[0],0,-sd*pa.n[1]]);}
+        const am=sd*(hw+sw+.65),axm=(pa.x+pb.x)/2+(pa.n[0]+pb.n[0])/2*am,azm=(pa.z+pb.z)/2+(pa.n[1]+pb.n[1])/2*am;
+        if(!rnInCarr(axm,azm,E.id)&&!rnInCarr(pa.x+pa.n[0]*am,pa.z+pa.n[1]*am,E.id)&&!rnInCarr(pb.x+pb.n[0]*am,pb.z+pb.n[1]*am,E.id)&&!rnInCarr((pa.x+pb.x)/2+(pa.n[0]+pb.n[0])/2*o1,(pa.z+pb.z)/2+(pa.n[1]+pb.n[1])/2*o1,E.id))fq(G.P,P(pa,i1,top),P(pb,i1,top),P(pb,o1,.21),P(pa,o1,.21),grass?'#6e8f4c':'#b9b2a6',[0,1,0]);}
+      pa=pb;}}
   /* 가로등 */
   const lampEvery=E.cls===0?34:E.cls===1?38:E.cls===2?46:0;
   if(lampEvery){for(let s=Math.ceil((s0-7)/lampEvery)*lampEvery+7;s<s1;s+=lampEvery){if(s<E.sA+4||s>E.sB-4)continue;const sd=E.cls<=1?((Math.round(s/lampEvery)%2)?1:-1):1;const q=rnAt(E,s),n=[-q.uz,q.ux];
@@ -13435,7 +13475,7 @@ function rnDrawNode(G,n,ch){const top=RY+SWH;
   if(n.deg===1){const q=n.ends[0],E=NET.edges[q.e];
     if(E.cls<2){/* 큰길 끝: 인도로 막음 */const a=rnEndInfo(n,q),nl=a.nl,d=a.d,h=a.hw+a.sw,x=a.x,z=a.z;const P1=[x+nl[0]*h,top,z+nl[1]*h],P2=[x-nl[0]*h,top,z-nl[1]*h],P3=[P2[0]-d[0]*a.sw,top,P2[2]-d[1]*a.sw],P4=[P1[0]-d[0]*a.sw,top,P1[2]-d[1]*a.sw];
       fq(G.W,P1,P2,P3,P4,SIDEWALK,[0,1,0]);fq(G.P,[P1[0],RY,P1[2]],[P2[0],RY,P2[2]],P2,P1,'#a9a59c',[d[0],0,d[1]]);return;}
-    /* 막다른 길: 원형 회차로 (들어오는 길 쪽은 열어 둠) */const R=n.bulbR||E.hw+3.2,cx=n.x,cz=n.z,m=28,ea=Math.atan2(q.d[1],q.d[0]),open=Math.asin(Math.min(.99,E.hw/R)),openO=Math.asin(Math.min(.99,(E.hw+E.sw)/(R+E.sw)));
+    /* 막다른 길: 원형 회차로 (들어오는 길 쪽은 열어 둠) */{const R0=(n.bulbR||E.hw+3.2)+E.sw;for(let k=0;k<12;k++){const a=k/12*Math.PI*2;if(rnInCarr(n.x+Math.cos(a)*R0,n.z+Math.sin(a)*R0,E.id))return;}}const R=n.bulbR||E.hw+3.2,cx=n.x,cz=n.z,m=28,ea=Math.atan2(q.d[1],q.d[0]),open=Math.asin(Math.min(.99,E.hw/R)),openO=Math.asin(Math.min(.99,(E.hw+E.sw)/(R+E.sw)));
     const g=RN_GRASS.has(E.style)?'#6e8f4c':'#b9b2a6',R2=R+E.sw+1.3,adiff=(a)=>{let d=a-ea;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return Math.abs(d);};
     for(let i=0;i<m;i++){const a0=i/m*Math.PI*2,a1=(i+1)/m*Math.PI*2,am=(a0+a1)/2,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
       fq(G.R,[cx,RY+.004,cz],[cx+c0*R,RY+.004,cz+s0*R],[cx+c1*R,RY+.004,cz+s1*R],[cx,RY+.004,cz],ASPH,[0,1,0],[[cx/8,cz/8],[(cx+c0*R)/8,(cz+s0*R)/8],[(cx+c1*R)/8,(cz+s1*R)/8],[cx/8,cz/8]]);
@@ -13452,7 +13492,7 @@ function rnDrawNode(G,n,ch){const top=RY+SWH;
   /* 모서리 인도 */
   for(const C of corners){const{a,b,inner,outer,outer2}=C;
     const grass=RN_GRASS.has(a.E.style)&&RN_GRASS.has(b.E.style);
-    for(let i=0;i<inner.length-1;i++){const p0=inner[i],p1=inner[i+1],q0=outer[i],q1=outer[i+1];fq(G.W,[p0[0],top,p0[1]],[p1[0],top,p1[1]],[q1[0],top,q1[1]],[q0[0],top,q0[1]],SIDEWALK,[0,1,0],[[p0[0]/4,p0[1]/4],[p1[0]/4,p1[1]/4],[q1[0]/4,q1[1]/4],[q0[0]/4,q0[1]/4]]);
+    for(let i=0;i<inner.length-1;i++){const p0=inner[i],p1=inner[i+1],q0=outer[i],q1=outer[i+1];if(rnInCarr((p0[0]+p1[0]+q0[0]+q1[0])/4,(p0[1]+p1[1]+q0[1]+q1[1])/4,-1))continue;fq(G.W,[p0[0],top,p0[1]],[p1[0],top,p1[1]],[q1[0],top,q1[1]],[q0[0],top,q0[1]],SIDEWALK,[0,1,0],[[p0[0]/4,p0[1]/4],[p1[0]/4,p1[1]/4],[q1[0]/4,q1[1]/4],[q0[0]/4,q0[1]/4]]);
       fq(G.P,[p0[0],RY,p0[1]],[p1[0],RY,p1[1]],[p1[0],top,p1[1]],[p0[0],top,p0[1]],'#a9a59c',[n.x-p0[0],0,n.z-p0[1]]);
       const r0=outer2[i],r1=outer2[i+1];fq(G.P,[q0[0],top,q0[1]],[q1[0],top,q1[1]],[r1[0],.21,r1[1]],[r0[0],.21,r0[1]],grass?'#6e8f4c':'#b9b2a6',[0,1,0]);}}
   if(n.deg<3)return;
@@ -13626,8 +13666,8 @@ function rnCashSpot(ch,r){const x0=ch.cx*CH,z0=ch.cz*CH;for(let t=0;t<6;t++){con
 {const _sv=svcAt,SVM=new Map();svcAt=function(cx,cz){const v=_sv(cx,cz);if(!v||!NET.ready)return v;const k=ck(cx,cz);if(SVM.has(k)){const r=SVM.get(k);return r?Object.assign({},v,r):null;}
   let best=null;const x0=cx*CH,z0=cz*CH,c=NETC.get(k);const cand=[];
   for(const key of[k,ck(cx-1,cz),ck(cx,cz-1),ck(cx-1,cz-1)]){const cc=NETC.get(key);if(cc)for(const[e,kk]of cc.segs)cand.push([e,kk]);}
-  for(const[e,kk]of cand){const E=NET.edges[e];if(E.cls>2)continue;const a=E.pts[kk],b=E.pts[kk+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<16||Math.abs(dz)/L<.97)continue;
-    for(let t=.2;t<=.8;t+=.15){const rx=a[0]+dx*t,rz=a[1]+dz*t,fx=rx+E.hw+E.sw+1.5,z=rz;if(fx<x0+2||fx>x0+CH-10||z<z0+8||z>z0+CH-8)continue;
+  for(const[e,kk]of cand){const E=NET.edges[e];if(E.cls>2)continue;const a=E.pts[kk],b=E.pts[kk+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<16||Math.abs(dz)/L<.93)continue;
+    for(let t=.1;t<=.9;t+=.1){const rx=a[0]+dx*t,rz=a[1]+dz*t,fx=rx+E.hw+E.sw+1.5,z=rz;if(fx<x0+2||fx>x0+CH-10||z<z0+8||z>z0+CH-8)continue;
       if(aveRect(fx-.6,z-6.8,fx+8.3,z+6.8,-.3))continue;const sc=Math.abs(z-(z0+CH/2))+(E.cls===0?-15:0);if(!best||sc<best.sc)best={sc,fx,z};}}
   const r=best?{fx:best.fx,x:best.fx-1.6,z:best.z}:null;SVM.set(k,r);return r?Object.assign({},v,r):null;};}
 /* 스파이크: 앞쪽 도로를 가로질러 */
@@ -13654,6 +13694,7 @@ try{rnInit();}catch(e){console.error('rnInit',e);}
 /* 청크 생성 뒤 도로 그리기 */
 {const _g=genChunkG;genChunkG=function*(cx,cz){const r=yield* _g.apply(this,arguments);try{if(NET.ready&&r&&r.group&&chunks.get(ck(cx,cz))===r&&!r._rn){r._rn=1;
     /* 차도 위에 남은 작은 충돌체 제거 */for(let i=r.col.length-1;i>=0;i--){const c=r.col[i];if(c.x1-c.x0<3&&c.z1-c.z0<3){const nb=rnNearest((c.x0+c.x1)/2,(c.z0+c.z1)/2,20);if(nb&&nb.d<NET.edges[nb.e].hw+.4)r.col.splice(i,1);}}
+    yield* rnClearRoads(r);
     yield* rnDrawChunk(r);}}catch(e){console.error('rn chunk',e);}return r;};}
 {const _sg=startGame;startGame=function(){const r=_sg.apply(this,arguments);try{if(NET.ready&&!P.car&&!P.inRoom&&(!arguments[0]||solidAt(P.x,P.z))){const nb=rnNearest(P.x,P.z,40);if(solidAt(P.x,P.z)||!nb||nb.d>NET.edges[nb.e].hw+NET.edges[nb.e].sw+3||nb.d<NET.edges[nb.e].hw+.3){const p=rnSideSpot(P.x,P.z,150);if(p){P.x=p[0];P.z=p[1];P.y=groundY(P.x,P.z);}}}}catch(e){}return r;};}
 
