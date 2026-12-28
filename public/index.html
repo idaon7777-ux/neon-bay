@@ -907,7 +907,7 @@ function* genChunkG(cx,cz){
     if(hash(cx,cz,11)<.5&&!takenCash.has(key)){const m=new THREE.Mesh(cashGeo,matCash);const cs_=NET.ready?rnCashSpot(ch,r):[x0+RW+2.6,z0+RW+r(12,80)],pz=cs_[1];m.position.set(cs_[0],.5,pz);m.castShadow=true;ch.group.add(m);ch.cash={x:cs_[0],z:pz,m,val:pk([50,100,150,200,300])};}
   }
   yield 0;
-  if(['mid','down','sky','newtown','sub','slum','port','hill','estate'].includes(type)){rnDoors(ch,Pl,type);}
+  if(['mid','down','sky','newtown','sub','slum','port','hill','estate'].includes(type)){try{rnShopfronts(ch,Pl,type);}catch(e){console.error('shopfront',e);}rnDoors(ch,Pl,type);}
   {const v=svcAt(cx,cz);if(v&&type!=='ocean'&&type!=='void'){const sg=SIGNS[v.t]||['','','#6a2b2b','#ffe9c0'],fc=sg[2]||'#6a2b2b',ac=sg[3]||'#ffe9c0',fx=(v.fx!==undefined?v.fx:cx*CH+RW+SW),z0=v.z-6.5,z1=v.z+6.5,dz0=v.z-1.3,dz1=v.z+1.3;
     {const wc=['#e9e2d4','#efe8dc','#dcd3c4','#f2ede4','#e4d9c8'][Math.floor(hash(cx,cz,61)*5)];Pl.box(fx-.3,.12,z0,fx+8,5.6,z1,wc);Pl.box(fx-.55,5.6,z0-.25,fx+8,6.15,z1+.25,fc);Pl.box(fx-.32,3.9,z0,fx-.3,4.1,z1,ac);}
     Pl.box(fx-.55,.5,z0+.5,fx-.35,3.7,dz0-.2,'#2a2c30');Pl.box(fx-.55,.5,dz1+.2,fx-.35,3.7,z1-.5,'#2a2c30');
@@ -14505,6 +14505,32 @@ function flyLodTick(dt){FLY_LOD.t-=dt;if(FLY_LOD.t>0)return;FLY_LOD.t=.35;const 
     ch.group.traverse(o=>{if(o.isSprite){o.visible=!far;return;}if(!o.isMesh)return;const m=o.material;if(DET.has(m)||(far&&day&&m&&m.type==='MeshBasicMaterial'))o.visible=!far;else if(m&&m.type==='MeshBasicMaterial')o.visible=true;
       if(o.userData._cs===undefined)o.userData._cs=o.castShadow;o.castShadow=o.userData._cs&&sh;});}}
 {const _u=updateV28;updateV28=function(dt){_u(dt);try{flyLodTick(dt);}catch(e){}};}
+/* ---------- v166: 동네마다 가게 — 섬·외곽·신도시 어디서나 길가 건물 1층에 실제로 들어갈 수 있는 가게 ---------- */
+var SF_W={city:[['store',3],['cafe',3],['diner',2],['pharmacy',2],['clothes',2],['bar',2],['barber',1.5],['gun',1.3],['gym',1],['jewelry',.8],['repair',.6]],
+  town:[['store',3.2],['diner',2],['gun',1.6],['pharmacy',1.6],['barber',1.5],['cafe',1.4],['bar',1],['clothes',.9],['gym',.7],['repair',.9]]};
+var SF_Z={down:'city',sky:'city',mid:'city',newtown:'city',sub:'town',slum:'town',port:'town',hill:'town'};
+function rnShopPlan(cx,cz){const t=chunkType(cx,cz),z=SF_Z[t];if(!z)return[];const city=z==='city',h=hash(cx,cz,171);let n=city?(h<.28?2:h<.72?1:0):(h<.42?1:0);
+  const W=SF_W[z],tot=W.reduce((s,w)=>s+w[1],0),o=[];for(let i=0;i<n;i++){let u=hash(cx,cz,172+i)*tot,k='store';for(const[w,p]of W){if(u<p){k=w;break;}u-=p;}if(o.includes(k))continue;o.push(k);}return o;}
+Object.assign(BLIP,{cafe:['#8a5a3a','카'],diner:['#d9822b','식'],pharmacy:['#2bb673','약'],gym:['#5b6470','헬'],bar:['#b0306e','술']});
+var SF_MAT={};function sfSignMat(t){if(!SF_MAT[t]){const tx=getSign(t);SF_MAT[t]=new THREE.MeshStandardMaterial({map:tx,emissive:lin('#ffffff'),emissiveMap:tx,emissiveIntensity:.55,roughness:.6});}return SF_MAT[t];}
+var SF_SIGNG=new THREE.PlaneGeometry(6.4,1.25);
+var SF_AWN={store:'#1f8a52',cafe:'#7a4a2c',diner:'#c8462e',pharmacy:'#2bb673',clothes:'#8a4fb0',bar:'#3a1630',barber:'#2a8aa8',gun:'#5a1a20',gym:'#2f3a46',jewelry:'#b8902a',repair:'#2f6fd1'};
+function rnShopfronts(ch,Pl,type){const plan=rnShopPlan(ch.cx,ch.cz);ch._sf=[];if(!plan.length||!ch.builds.length||!(NET.ready&&AG.size))return;
+  const cand=[];for(const b of ch.builds){const w=b.x1-b.x0,d=b.z1-b.z0;if(w<9||d<9||w>70||d>70)continue;const cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;const nb=rnNearest(cx,cz,60,E=>!E.alley&&E.cls<=3);if(!nb)continue;
+    const dx=nb.px-cx,dz=nb.pz-cz,f=Math.abs(dx)*d>=Math.abs(dz)*w?(dx<0?'w':'e'):(dz<0?'n':'s');const wall=f==='w'||f==='e'?Math.abs(dx)-w/2:Math.abs(dz)-d/2;if(wall<2||wall>16)continue;cand.push({b,f,sc:wall+hash(Math.floor(cx),Math.floor(cz),5)*4});}
+  cand.sort((a,b)=>a.sc-b.sc);const used=new Set();
+  for(const t of plan){const c=cand.find(c=>!used.has(c.b));if(!c)break;used.add(c.b);const{b,f}=c,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
+    let mx,mz,nx=0,nz=0,ry=0;if(f==='w'){mx=b.x0;mz=cz;nx=-1;ry=-Math.PI/2;}else if(f==='e'){mx=b.x1;mz=cz;nx=1;ry=Math.PI/2;}else if(f==='n'){mx=cx;mz=b.z0;nz=-1;ry=Math.PI;}else{mx=cx;mz=b.z1;nz=1;ry=0;}
+    if(ch.shops.some(q=>Math.hypot(q.x-mx,q.z-mz)<12))continue;
+    const tx=-nz,tz=nx,P2=(o,s)=>[mx+nx*o+tx*s,mz+nz*o+tz*s],box=(o0,o1,s0,s1,y0,y1,col)=>{const a=P2(o0,s0),c2=P2(o1,s1);Pl.box(Math.min(a[0],c2[0]),y0,Math.min(a[1],c2[1]),Math.max(a[0],c2[0]),y1,Math.max(a[1],c2[1]),col);};
+    const car=t==='repair';
+    if(car){/* 정비소: 큰 셔터 + 진입로 */box(0,.12,-3,3,.15,4.4,'#3a3d42');for(let y=.6;y<4.4;y+=.5)box(.1,.16,-3,3,y,y+.08,'#55595f');}
+    else{/* 쇼윈도 두 칸 + 유리문 + 차양 */box(0,.12,-3.6,-1.1,.5,3,'#2c3b4a');box(.1,.14,-3.5,-1.2,.55,2.95,'#8fb7c9');box(0,.12,1.1,3.6,.5,3,'#2c3b4a');box(.1,.14,1.2,3.5,.55,2.95,'#8fb7c9');
+      box(0,.12,-.9,.9,.15,2.55,'#20252c');box(.1,.14,-.75,.75,.3,2.4,'#9cc4d6');box(0,1.6,-4.2,4.2,3.15,3.35,SF_AWN[t]||'#444');box(1.4,1.6,-4.2,4.2,3.05,3.15,SF_AWN[t]||'#444');}
+    {const m=new THREE.Mesh(SF_SIGNG,sfSignMat(t));const p=P2(.16,0);m.position.set(p[0],car?5.3:4.15,p[1]);m.rotation.y=ry;m.userData.own=true;ch.group.add(m);}
+    const off=car?4.2:1.6,mp=P2(off,0);const g=new THREE.Group();const ring=new THREE.Mesh(markerRing,matMarker);ring.scale.setScalar(car?2.6:1);ring.position.y=.25;g.add(ring);const cone=new THREE.Mesh(markerCone,matMarker);cone.position.y=2.1;g.add(cone);g.position.set(mp[0],groundY(mp[0],mp[1]),mp[1]);ch.group.add(g);
+    const label=car?'정비소 이용하기 (차량)':(RNAME[t]||t)+' 들어가기';const mk={type:t,x:mp[0],z:mp[1],rad:car?2.6:1,label,g,cone,bb:car?undefined:b};ch.shops.push(mk);markers.push(mk);ch._sf.push(mk);}}
+{const _ss=shopSpots;shopSpots=function(cx,cz){const o=_ss(cx,cz);try{const ch=chunks.get(ck(cx,cz));if(ch&&ch._sf){for(const m of ch._sf)o.push([m.x,m.z,m.type]);}else{rnShopPlan(cx,cz).forEach((t,i)=>o.push([cx*CH+35+i*30,cz*CH+50,t]));}}catch(e){}return o;};}
 
 requestAnimationFrame(frame);
 })();
