@@ -8688,6 +8688,7 @@ function spawnAir(kind,x,z,yaw,opt){opt=opt||{};const sp=AIR_SPEC[kind],a=buildA
     onGround:true,dead:false,deadT:0,gear:1,engine:false,aimYaw:yaw||0,turYaw:yaw||0,aimPitch:0,lockT:0,lock:null,reload:0,ab:false,smoke:false,stolen:!!opt.stolen,mil:!!opt.mil,own:!!opt.own,id:AIRS.length+1,rotA:0,tilt:0,lastY:0});
   a.y=groundY(x,z)+(sp.H||0);a.lastY=a.y;if(kind==='tank')a.y=groundY(x,z);
   a.g.position.set(a.x,a.y,a.z);a.g.rotation.order='YXZ';a.g.rotation.y=a.yaw;scene.add(a.g);AIRS.push(a);
+  if(kind==='jet'&&!window.__jetWarm){window.__jetWarm=1;try{const fs=[a.parts.fl,a.parts.fl3].filter(Boolean),v0=fs.map(f=>f.visible);fs.forEach(f=>f.visible=true);renderer.compile(scene,camera);fs.forEach((f,i)=>f.visible=v0[i]);}catch(e){}}
   if(kind==='tank'){a.box={x0:x-2,z0:z-2,x1:x+2,z1:z+2,h:a.y+2.6};DYNCOL.push(a.box);}
   return a;}
 function airRemove(a){scene.remove(a.g);const i=AIRS.indexOf(a);if(i>=0)AIRS.splice(i,1);if(a.box){const j=DYNCOL.indexOf(a.box);if(j>=0)DYNCOL.splice(j,1);}if(P.ac===a)airLeave(true);}
@@ -9161,14 +9162,14 @@ function cloudUpdate(){if(!CLD.ok)return;const cx=camera.position.x,cz=camera.po
 {const _ue=updateExtra;updateExtra=function(dt){_ue(dt);try{if(!CLD.ok&&state==='play')cloudInit();cloudUpdate();
   const a=P.ac;if(a&&a.kind==='jet'&&a.y>260&&a.v>100&&!a.onGround){const sy=Math.sin(a.yaw),cy_=Math.cos(a.yaw),rx=-cy_*3.8,rz=sy*3.8;for(const sd of[-1,1])emit(smoke,a.x+rx*sd-sy*6,a.y-.3,a.z+rz*sd-cy_*6,R(-.2,.2),R(-.1,.2),R(-.2,.2),R(2.6,4.2),[.93,.94,.98],0);}}catch(e){}};}
 
-{const _ue=updateEnv;updateEnv=function(dt){_ue(dt);if(P.ac){const a=P.ac,agl=Math.max(0,a.y-groundY(a.x,a.z)),f=Math.min(4200,650+agl*3.4+(a.v||0)*2);scene.fog.far=Math.max(scene.fog.far,f);scene.fog.near=Math.max(scene.fog.near,f*.22);try{ledU.fogN.value=scene.fog.near;ledU.fogF.value=scene.fog.far;}catch(e){}}};}
+{const _ue=updateEnv;updateEnv=function(dt){_ue(dt);if(P.ac){const a=P.ac,agl=Math.max(0,a.y-groundY(a.x,a.z)),f=Math.min(4200,650+agl*3.4+(a.v||0)*2,Math.hypot(agl,(LOADR+1.2)*CH));scene.fog.far=Math.max(scene.fog.far,f);scene.fog.near=Math.max(scene.fog.near,f*.22);try{ledU.fogN.value=scene.fog.near;ledU.fogF.value=scene.fog.far;}catch(e){}}};}
 
 {const _sg=saveGame;saveGame=function(){if(P.ac){const y=P.y;P.y=groundY(P.ac.x,P.ac.z);try{return _sg.apply(this,arguments);}finally{P.y=y;}}return _sg.apply(this,arguments);};}
 
 /* 비행 중 맵 로딩: 반경 확대 + 진행 방향 앞쪽 미리 로딩 + 프레임당 여러 청크 생성 */
 var _LR0=null;
 {const _uch=updateChunks;updateChunks=function(force){const a=P.ac;if(!a||a.kind==='tank'||force){if(_LR0!==null&&!a){LOADR=_LR0;_LR0=null;}return _uch(force);}
-  if(_LR0===null)_LR0=LOADR;const low=isTouch||quality==='low';LOADR=a.kind==='jet'?(low?4:5):(low?4:5);
+  if(_LR0===null)_LR0=LOADR;const low=isTouch||quality==='low';{const ag_=a.y-groundY(a.x,a.z);a._lr=a._lr||LOADR;const want=a.kind==='jet'?(ag_<25?4:6+(ag_>400&&!low?1:0)):(low?4:5);a._lrT=(a._lrT||0)+.016;if(want>a._lr&&a._lrT>1.2){a._lr++;a._lrT=0;}else if(want<a._lr)a._lr=want;LOADR=a._lr;}
   const sp=a.kind==='jet'?a.v:Math.hypot(a.vx||0,a.vz||0),ah=Math.min(520,sp*3),hx=a.kind==='jet'?Math.sin(a.yaw)*Math.cos(a.pitch):(sp>1?a.vx/sp:0),hz=a.kind==='jet'?Math.cos(a.yaw)*Math.cos(a.pitch):(sp>1?a.vz/sp:0);
   const ox=P.x,oz=P.z;P.x=a.x+hx*ah;P.z=a.z+hz*ah;try{const t0=performance.now(),fm=window.__fm||16,bud=Math.max(1.5,Math.min(low?6:9,(low?30:26)-fm*.8));AIRGEN.avg=AIRGEN.avg||6;for(let i=0;i<10;i++){const e=performance.now()-t0;if(i>0&&e+AIRGEN.avg>bud)break;const s0=performance.now(),n0=chunks.size;_uch(false);const st=performance.now()-s0;AIRGEN.avg=AIRGEN.avg*.85+st*.15;if(chunks.size===n0&&i>0&&!CJ)break;}}finally{P.x=ox;P.z=oz;}};}
 const AIRGEN={avg:6};
@@ -14452,6 +14453,14 @@ const GY=-2.36,GEAR=[],DOORS=[];
  const DEND_=(504-59)*SC;
  FLAP.forEach(f=>f.h.pv.userData={t:'flap',s:f.s,kind:f.kind,ax:f.h.ax.toArray()});STAB.forEach(f=>f.h.pv.userData={t:'stab',s:f.s,ax:f.h.ax.toArray()});RUD.forEach(f=>f.h.pv.userData={t:'rud',s:f.s,ax:f.h.ax.toArray()});
  GEAR.forEach(g=>g.pv.userData={t:'gear',qu:g.qu.toArray()});DOORS.forEach(d=>d.pv.userData={t:'door',open:d.open});
+ /* 그리기 호출 줄이기: 움직이지 않는 부품을 재질별로 한 덩어리로 합침 */
+ const mergeKids=(parent)=>{const groups=new Map();for(const o of parent.children.slice()){if(!o.isMesh||(o.userData&&o.userData.t))continue;const m=o.material,g=o.geometry,hasUV=!!g.attributes.uv,hasC=!!g.attributes.color&&!!m.vertexColors;const key=m.uuid+'|'+hasUV+'|'+hasC+'|'+(o.renderOrder||0);if(!groups.has(key))groups.set(key,{m,hasUV,hasC,cs:o.castShadow,ro:o.renderOrder||0,list:[]});groups.get(key).list.push(o);}
+   for(const G of groups.values()){if(G.list.length<2)continue;let n=0;const parts=[];for(const o of G.list){o.updateMatrix();const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone());g.applyMatrix4(o.matrix);if(!g.attributes.normal)g.computeVertexNormals();parts.push(g);n+=g.attributes.position.count;parent.remove(o);}
+     const P_=new Float32Array(n*3),N_=new Float32Array(n*3),UV=G.hasUV?new Float32Array(n*2):null,C_=G.hasC?new Float32Array(n*3):null;let off=0;
+     for(const g of parts){const c=g.attributes.position.count;P_.set(g.attributes.position.array,off*3);N_.set(g.attributes.normal.array,off*3);if(UV&&g.attributes.uv)UV.set(g.attributes.uv.array,off*2);if(C_&&g.attributes.color)C_.set(g.attributes.color.array,off*3);off+=c;}
+     const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.BufferAttribute(P_,3));mg.setAttribute('normal',new THREE.BufferAttribute(N_,3));if(UV)mg.setAttribute('uv',new THREE.BufferAttribute(UV,2));if(C_)mg.setAttribute('color',new THREE.BufferAttribute(C_,3));mg.computeBoundingSphere();
+     const me=new THREE.Mesh(mg,G.m);me.castShadow=!!G.cs;me.renderOrder=G.ro;parent.add(me);}};
+ mergeKids(grp);GEAR.forEach(g=>mergeKids(g.pv));
  return{grp,YN,noz:L0-(DEND_+.62),eyeY:Tb(3.2)+.34,eyeZ:L0-3.25,L0,GY};}
 
 var F35B_TPL=null;
@@ -14486,6 +14495,16 @@ function javLockTick(dt){const el=jlEl(),on=P.cur==='jav'&&!!P.ads&&!P.car&&stat
     const ok=P.jlT>=.9;el.hidden=false;el.textContent=ok?'락온! 발사하세요':'락온 중… '+Math.round(Math.min(1,P.jlT/.9)*100)+'%';el.style.color=ok?'#ff5a4a':'#ffd36a';}
   else{el.hidden=false;el.textContent='표적을 조준경 가운데에';el.style.color='#cfd6dd';}}
 {const _u=updateV28;updateV28=function(dt){_u(dt);try{javLockTick(dt);}catch(e){}};}
+/* ---------- v163: 비행 중 먼 청크는 잔디테일(가로등·나뭇잎·신호등·인도·불빛)을 숨기고 그림자 제외 → 넓은 범위를 가볍게 ---------- */
+var FLY_LOD={t:0,on:false};
+function flyLodTick(dt){FLY_LOD.t-=dt;if(FLY_LOD.t>0)return;FLY_LOD.t=.35;const fly=!!(P.ac&&P.ac.kind!=='tank'&&!P.ac.onGround);
+  let DET;try{DET=new Set([matLamp,matFrond,matLeafC,sigMat,matWalk].filter(Boolean));}catch(e){DET=new Set();}
+  const pcx=Math.floor(P.x/CH),pcz=Math.floor(P.z/CH),day=(typeof NIGHT==='number'?NIGHT:0)<.3;
+  if(!fly&&!FLY_LOD.on)return;FLY_LOD.on=fly;
+  for(const ch of chunks.values()){const d=Math.max(Math.abs(ch.cx-pcx),Math.abs(ch.cz-pcz)),far=fly&&d>=3,sh=!fly||d<2;if(ch._lodF===far&&ch._lodS===sh)continue;ch._lodF=far;ch._lodS=sh;
+    ch.group.traverse(o=>{if(o.isSprite){o.visible=!far;return;}if(!o.isMesh)return;const m=o.material;if(DET.has(m)||(far&&day&&m&&m.type==='MeshBasicMaterial'))o.visible=!far;else if(m&&m.type==='MeshBasicMaterial')o.visible=true;
+      if(o.userData._cs===undefined)o.userData._cs=o.castShadow;o.castShadow=o.userData._cs&&sh;});}}
+{const _u=updateV28;updateV28=function(dt){_u(dt);try{flyLodTick(dt);}catch(e){}};}
 
 requestAnimationFrame(frame);
 })();
