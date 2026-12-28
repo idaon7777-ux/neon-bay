@@ -14971,6 +14971,102 @@ function dentHit(c,dmg,dvx,dvz){const dv=Math.hypot(dvx,dvz);const ch=Math.cos(c
 {const _cc=carCollisions;carCollisions=function(){const before=new Map();for(const c of cars)before.set(c,c.hp);const r=_cc.apply(this,arguments);
   try{const now=performance.now();for(const a of cars){if(a.hp<before.get(a)-.5){let best=null,bd=9;for(const b of cars){if(b===a)continue;const d=Math.hypot(b.x-a.x,b.z-a.z);if(d<bd){bd=d;best=b;}}if(best)a._lastHit={x:best.x,z:best.z,t:now};}}}catch(e){}return r;};}
 {const _u=updateV28;updateV28=function(dt){_u(dt);try{dentTick(dt);}catch(e){}};}
+/* ---------- v173: 1인칭 운전석·조종석 새로 — 차 실제 보닛이 보이고, 실내는 따로 그려 잘리거나 겹치지 않음 (차·버스·헬기·전투기) ---------- */
+/* 실내는 따로 그린다: 바깥 세상을 그린 다음 깊이를 지우고 운전석만 덧그림 → 앞유리·기둥이 바깥 물체와 겹치거나 잘려 보이지 않음 */
+var CK={S:null,C:null,on:false,kind:null,veh:null,sets:{},sun:null,amb:null,gauge:null,gT:0,qv:new THREE.Quaternion(),qi:new THREE.Quaternion(),tq:new THREE.Quaternion(),hiddenAir:null};
+function ckInit(){if(CK.S)return;CK.S=new THREE.Scene();CK.C=new THREE.PerspectiveCamera(70,1,.02,30);CK.S.add(CK.C);
+  CK.amb=new THREE.HemisphereLight(0xdfe8ff,0x3a3430,.75);CK.S.add(CK.amb);CK.sun=new THREE.DirectionalLight(0xffffff,1.1);CK.S.add(CK.sun);CK.S.add(CK.sun.target);
+  const _r=renderer.render.bind(renderer);renderer.render=function(s,c){_r(s,c);if(CK.on&&s===scene&&c===camera){const ac=renderer.autoClear;renderer.autoClear=false;try{renderer.clearDepth();_r(CK.S,CK.C);}finally{renderer.autoClear=ac;}}};}
+function ckMat(c,r,m,e){const o=new THREE.MeshStandardMaterial({color:lin(c),roughness:r===undefined?.75:r,metalness:m||0});if(e){o.emissive=lin(e);o.emissiveIntensity=1;}return o;}
+/* 두 점 사이 막대 (기둥·창틀) */
+function ckBar(g,a,b,w,d,mat){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),L=A.distanceTo(B);const m=new THREE.Mesh(new THREE.BoxGeometry(w,d,L),mat);m.position.copy(A).add(B).multiplyScalar(.5);m.lookAt(B);g.add(m);return m;}
+/* 옆에서 본 모양을 좌우로 늘인 판 (대시보드·글레어실드) */
+function ckProfile(g,pts,x0,x1,mat){const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)sh.lineTo(pts[i][0],pts[i][1]);sh.closePath();
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:x1-x0,bevelEnabled:true,bevelThickness:.015,bevelSize:.015,bevelSegments:2,curveSegments:6});geo.rotateY(-Math.PI/2);geo.translate(x1,0,0);
+  /* Shape의 (u,v) = (z,y) → 회전 후 x축으로 늘어남 */const m=new THREE.Mesh(geo,mat);g.add(m);return m;}
+/* 계기판 (속도·회전수 바늘) */
+function ckGauge(){if(CK.gauge)return CK.gauge;const cv=document.createElement('canvas');cv.width=512;cv.height=192;const tx=new THREE.CanvasTexture(cv);tx.encoding=THREE.sRGBEncoding;CK.gauge={cv,g:cv.getContext('2d'),tx,last:-1};return CK.gauge;}
+function ckGaugeDraw(spd,rpm,fuel,mode){const G=ckGauge(),g=G.g,key=Math.round(spd)+'|'+Math.round(rpm*40)+'|'+Math.round(fuel)+'|'+mode;if(key===G.last)return;G.last=key;
+  g.fillStyle='#05070b';g.fillRect(0,0,512,192);const dial=(cx,cy,r,v,max,lab,unit,warn)=>{g.strokeStyle='#2a3340';g.lineWidth=3;g.beginPath();g.arc(cx,cy,r,Math.PI*.75,Math.PI*2.25);g.stroke();
+    for(let i=0;i<=10;i++){const a=Math.PI*.75+Math.PI*1.5*i/10,r0=r-(i%2?8:14);g.strokeStyle=warn&&i>=8?'#ff5a4a':'#cfd8e3';g.lineWidth=i%2?1.5:2.5;g.beginPath();g.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0);g.lineTo(cx+Math.cos(a)*(r-2),cy+Math.sin(a)*(r-2));g.stroke();}
+    const a=Math.PI*.75+Math.PI*1.5*Math.min(1,v/max);g.strokeStyle='#ff4d2e';g.lineWidth=4;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*(r-12),cy+Math.sin(a)*(r-12));g.stroke();
+    g.fillStyle='#1b2129';g.beginPath();g.arc(cx,cy,9,0,7);g.fill();g.fillStyle='#9fb4c8';g.font='600 15px sans-serif';g.textAlign='center';g.fillText(lab,cx,cy+r*.55);g.fillStyle='#fff';g.font='700 26px sans-serif';g.fillText(unit,cx,cy+r*.55+28);};
+  dial(110,98,82,spd,mode==='car'?240:mode==='heli'?300:1600,'km/h',String(Math.round(spd)),false);dial(402,98,82,rpm*8,8,mode==='car'?'×1000 rpm':'%',mode==='car'?'':String(Math.round(rpm*100)),mode==='car');
+  /* 연료 막대 */g.fillStyle='#1b2129';g.fillRect(226,150,60,10);g.fillStyle=fuel<15?'#ff5a4a':'#7ee08a';g.fillRect(226,150,60*Math.max(0,Math.min(1,fuel/100)),10);g.fillStyle='#9fb4c8';g.font='600 12px sans-serif';g.textAlign='center';g.fillText('FUEL',256,144);
+  G.tx.needsUpdate=true;}
+/* ---------- 차 운전석 ---------- */
+function ckCar(kind){const key='car_'+kind;if(CK.sets[key])return CK.sets[key];const sp=CARSPEC[kind]||CARSPEC.sedan,bus=kind==='bus',W=sp.wid||1.9;const e=fpiEye({kind});
+  const g=new THREE.Group(),ox=-e.x;/* 차 가운데의 x (눈 기준) */
+  const dk=ckMat(bus?'#2b2e33':'#1b1d21',.85),dk2=ckMat('#26292e',.7),soft=ckMat(bus?'#3a3d42':'#2a2c30',.95),trim=ckMat('#3a3d44',.5,.3),head=ckMat(bus?'#d7d5cf':'#bdb8ae',.95),glassT=ckMat('#0a0c10',.3);
+  const zW=bus?1.6:.92;let yD=bus?-.55:-.24;/* 앞유리 아래 끝: 차 보닛 높이에 맞춤 (보닛과 대시보드 사이로 바퀴가 비치지 않게) */
+  if(!bus){try{const A=CARGEO[kind].body.attributes.position.array,cx=0;let best=-1;for(let i=0;i<A.length;i+=3){const x=A[i],y=A[i+1],z=A[i+2];if(Math.abs(x-cx)>W*.38)continue;const dz=z-e.z,dy=y-e.y;if(dz<.45||dz>3||dy>-.04)continue;const an=dy/dz;if(an>best||best===-1)best=an;}
+    if(best!==-1){yD=Math.max(-.34,Math.min(-.08,zW*(best-.012)));}}catch(_){}}
+  /* 대시보드 (옆모습: 앞유리 밑 → 계기판 위 → 무릎 쪽) */
+  ckProfile(g,[[zW+.12,yD-.02],[zW,yD+.01],[zW-.2,yD],[.62,yD-.06],[.5,yD-.15],[.44,yD-.34],[.42,yD-.65],[.7,yD-.66],[zW+.12,yD-.3]],ox-W/2+.08,ox+W/2-.08,dk);
+  /* 계기판 덮개 + 계기판 */const pod=new THREE.Mesh(new THREE.BoxGeometry(.42,.15,.08),dk2);pod.position.set(0,yD+.005,.7);g.add(pod);const visor=new THREE.Mesh(new THREE.BoxGeometry(.44,.018,.12),dk2);visor.position.set(0,yD+.085,.66);g.add(visor);
+  const G=ckGauge();const gm=new THREE.Mesh(new THREE.PlaneGeometry(.36,.135),new THREE.MeshBasicMaterial({map:G.tx,toneMapped:false}));gm.position.set(0,yD+.005,.655);gm.rotation.set(-.08,Math.PI,0);g.add(gm);
+  /* 가운데 화면·송풍구 */const scr=new THREE.Mesh(new THREE.PlaneGeometry(.22,.13),ckMat('#0b1220',.2,0,'#16324a'));scr.position.set(ox,yD-.04,.62);scr.rotation.set(-.35,Math.PI,0);g.add(scr);
+  for(const sx of[-.18,.18]){const v=new THREE.Mesh(new THREE.BoxGeometry(.12,.04,.02),dk2);v.position.set(ox+sx,yD-.18,.4);g.add(v);}
+  /* 핸들 */const sw=new THREE.Group();sw.position.set(0,bus?-.46:yD-.15,bus?.62:.5);sw.rotation.x=bus?1.1:.45;g.add(sw);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(bus?.24:.185,.021,10,40),ckMat('#141518',.55));sw.add(rim);
+  for(const a of[0,Math.PI,-Math.PI/2]){const s=new THREE.Mesh(new THREE.BoxGeometry(bus?.22:.16,.032,.022),ckMat('#2a2c31',.5,.3));s.position.set(Math.cos(a)*.085*(bus?1.3:1),Math.sin(a)*.085*(bus?1.3:1),0);s.rotation.z=a;sw.add(s);}
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.055,.06,.04,20),ckMat('#1d1f23',.45,.2));hub.rotation.x=Math.PI/2;sw.add(hub);const logo=new THREE.Mesh(new THREE.CircleGeometry(.018,16),ckMat('#9aa3ad',.3,.8));logo.position.z=-.022;logo.rotation.y=Math.PI;sw.add(logo);
+  /* 장갑 낀 손 (9시·3시) */const glove=ckMat('#1c1d20',.8),sleeve=ckMat('#2f3a4a',.9);for(const sd of[-1,1]){const R_=bus?.24:.185;const hnd=new THREE.Mesh(new THREE.SphereGeometry(.035,12,10),glove);hnd.scale.set(1,1.35,1.1);hnd.position.set(sd*R_,0,-.01);sw.add(hnd);}
+  const ay=bus?-.46:yD-.15,az=bus?.6:.46,ar=bus?.24:.19;const armL=ckBar(g,[ar,ay,az],[.3,ay-.35,.08],.075,.075,sleeve),armR=ckBar(g,[-ar,ay,az],[-.3,ay-.35,.08],.075,.075,sleeve);
+  /* 앞유리 기둥 (A필러)·지붕 틀·룸미러 */const yR=bus?.62:.3,zR=bus?1.45:.6;
+  for(const sd of[-1,1]){const xb=ox+sd*(W/2-.11),xt=ox+sd*(W/2-.2);ckBar(g,[xb,yD+.01,zW-.02],[xt,yR,zR],.07,.05,trim);
+    /* 문 안쪽: 창틀 아래로 문짝 */const dz0=-.5,dz1=zW-.08;const door=new THREE.Mesh(new THREE.BoxGeometry(.06,.6,dz1-dz0),soft);door.position.set(ox+sd*(W/2-.05),yD-.32,(dz0+dz1)/2);g.add(door);
+    const sill=new THREE.Mesh(new THREE.BoxGeometry(.1,.04,dz1-dz0),dk2);sill.position.set(ox+sd*(W/2-.08),yD+.0,(dz0+dz1)/2);g.add(sill);}
+  const hd=new THREE.Mesh(new THREE.BoxGeometry(W-.3,.07,.3),head);hd.position.set(ox,yR+.03,zR-.13);g.add(hd);
+  if(!bus){const mir=new THREE.Mesh(new THREE.BoxGeometry(.24,.065,.02),glassT);mir.position.set(ox,yR-.07,zR+.02);g.add(mir);const st=ckBar(g,[ox,yR,zR-.02],[ox,yR-.04,zR+.01],.02,.02,trim);}
+  const S={g,sw,mode:'car',bus};CK.sets[key]=S;return S;}
+/* ---------- 아파치 헬기 조종석 (뒷좌석 조종사) ---------- */
+function ckHeli(){if(CK.sets.heli)return CK.sets.heli;const g=new THREE.Group();const fr=ckMat('#3b4136',.7,.2),pan=ckMat('#1b1e1c',.85),olive=ckMat('#4d5a3c',.8),glass=new THREE.MeshStandardMaterial({color:lin('#9fb6c4'),roughness:.1,metalness:.2,transparent:true,opacity:.08,depthWrite:false});
+  /* 계기판 + 글레어실드 */ckProfile(g,[[.95,-.25],[.82,-.22],[.66,-.24],[.63,-.3],[.62,-.75],[.95,-.75]],-.42,.42,pan);
+  const mfd=(x)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.17,.14),ckMat('#06150a',.3,0,'#0c4a1c'));m.position.set(x,-.335,.6);m.rotation.set(-.25,Math.PI,0);g.add(m);const b=new THREE.Mesh(new THREE.BoxGeometry(.21,.18,.02),fr);b.position.set(x,-.335,.612);b.rotation.x=-.25;g.add(b);};mfd(.12);mfd(-.12);
+  const G=ckGauge();const gm=new THREE.Mesh(new THREE.PlaneGeometry(.24,.09),new THREE.MeshBasicMaterial({map:G.tx,toneMapped:false}));gm.position.set(0,-.43,.6);gm.rotation.set(-.25,Math.PI,0);g.add(gm);
+  /* 사이클릭 스틱 */const stick=ckBar(g,[0,-.85,.18],[0,-.5,.24],.035,.035,ckMat('#151617',.6));
+  /* 캐노피 틀: 앞판 + 옆판 여러 칸 (아파치 평면 유리) */
+  const P=(x,y,z)=>[x,y,z];const fw=.5,fh=.42;
+  ckBar(g,P(-.5,-.27,.98),P(-.42,.42,.62),.05,.05,fr);ckBar(g,P(.5,-.27,.98),P(.42,.42,.62),.05,.05,fr);ckBar(g,P(-.42,.42,.62),P(.42,.42,.62),.05,.05,fr);
+  ckBar(g,P(-.5,-.27,.98),P(.5,-.27,.98),.05,.05,fr);
+  for(const sd of[-1,1]){ckBar(g,P(sd*.42,.42,.62),P(sd*.4,.48,-.3),.05,.05,fr);ckBar(g,P(sd*.5,-.27,.98),P(sd*.58,-.3,-.3),.05,.05,fr);ckBar(g,P(sd*.54,.1,.75),P(sd*.52,.16,-.3),.035,.035,fr);
+    const side=new THREE.Mesh(new THREE.BoxGeometry(.05,.5,1.4),olive);side.position.set(sd*.62,-.58,.25);g.add(side);}
+  ckBar(g,P(-.4,.48,-.3),P(.4,.48,-.3),.06,.06,fr);
+  /* 앞좌석(사수석) 머리받이·캐노피가 아래쪽에 살짝 */const fs=new THREE.Mesh(new THREE.BoxGeometry(.5,.24,.18),pan);fs.position.set(0,-.62,1.25);g.add(fs);
+  const nose=new THREE.Mesh(new THREE.BoxGeometry(.9,.25,1.6),olive);nose.position.set(0,-.88,1.6);g.add(nose);
+  /* 유리 반사 (아주 옅게) */const gl=new THREE.Mesh(new THREE.PlaneGeometry(.96,.78),glass);gl.position.set(0,.08,.8);gl.rotation.x=.47;gl.rotation.y=Math.PI;g.add(gl);
+  const S={g,mode:'heli',stick};CK.sets.heli=S;return S;}
+/* ---------- F-35B 조종석 ---------- */
+function ckJet(){if(CK.sets.jet)return CK.sets.jet;const g=new THREE.Group();const fr=ckMat('#2c3036',.6,.3),pan=ckMat('#17191c',.85),grey=ckMat('#4d535b',.7);
+  /* 글레어실드 + 대형 화면(PCD) */ckProfile(g,[[.85,-.27],[.72,-.22],[.62,-.24],[.6,-.3],[.59,-.78],[.85,-.78]],-.4,.4,pan);
+  const pcd=new THREE.Mesh(new THREE.PlaneGeometry(.62,.2),ckMat('#04101a',.25,0,'#0a2a44'));pcd.position.set(0,-.37,.585);pcd.rotation.set(-.15,Math.PI,0);g.add(pcd);
+  const G=ckGauge();const gm=new THREE.Mesh(new THREE.PlaneGeometry(.3,.112),new THREE.MeshBasicMaterial({map:G.tx,toneMapped:false}));gm.position.set(0,-.37,.58);gm.rotation.set(-.15,Math.PI,0);g.add(gm);
+  /* HUD 유리판 (초록 기호) */const hc=document.createElement('canvas');hc.width=hc.height=256;const hg=hc.getContext('2d');hg.strokeStyle='rgba(120,255,140,.95)';hg.lineWidth=3;hg.beginPath();hg.arc(128,128,10,0,7);hg.moveTo(98,128);hg.lineTo(118,128);hg.moveTo(138,128);hg.lineTo(158,128);hg.moveTo(128,108);hg.lineTo(128,98);
+  for(const y of[60,196]){hg.moveTo(70,y);hg.lineTo(110,y);hg.moveTo(146,y);hg.lineTo(186,y);}hg.stroke();const ht=new THREE.CanvasTexture(hc);
+  const hud=new THREE.Mesh(new THREE.PlaneGeometry(.17,.17),new THREE.MeshBasicMaterial({map:ht,transparent:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending}));hud.position.set(0,-.1,.62);hud.rotation.y=Math.PI;g.add(hud);
+  ckBar(g,[-.09,-.25,.6],[-.09,-.18,.62],.012,.012,fr);ckBar(g,[.09,-.25,.6],[.09,-.18,.62],.012,.012,fr);
+  /* 버블 캐노피: 앞 틀(보우) + 옆 레일만 (F-35는 앞에 기둥이 거의 없음) */
+  const bow=new THREE.Mesh(new THREE.TorusGeometry(.5,.028,8,32,Math.PI),fr);bow.position.set(0,-.3,-.15);bow.rotation.set(0,0,0);bow.scale.set(1,1.25,1);g.add(bow);
+  for(const sd of[-1,1]){ckBar(g,[sd*.52,-.3,.9],[sd*.54,-.32,-.6],.05,.06,grey);}
+  /* 사이드 스틱·스로틀 */const stick=ckBar(g,[-.32,-.7,.05],[-.32,-.52,.1],.04,.04,ckMat('#111',.6));ckBar(g,[.32,-.7,.0],[.32,-.55,.04],.05,.05,ckMat('#111',.6));
+  const S={g,mode:'jet',stick};CK.sets.jet=S;return S;}
+/* 탈것에 맞는 조종석 고르기 */
+function ckWant(){if(view!=='fp'||state!=='play')return null;if(P.ac&&!P.ac.dead){if(P.ac.kind==='mheli')return{v:P.ac,set:ckHeli(),air:true};if(P.ac.kind==='jet')return{v:P.ac,set:ckJet(),air:true};return null;}
+  if(P.car&&!P.car.dead&&!P.carAnim&&!P.ac)return{v:P.car,set:ckCar(P.car.kind),air:false};return null;}
+function ckTick(dt){ckInit();const W=ckWant();
+  /* 바뀌면 정리 */const cur=CK.on?CK.cur:null;if(cur&&(!W||W.set!==cur.set||W.v!==cur.v)){CK.S.remove(cur.set.g);if(CK.hiddenAir){CK.hiddenAir.visible=true;CK.hiddenAir=null;}if(cur.v.body)cur.v.body.visible=true;CK.on=false;CK.cur=null;}
+  if(!W)return;if(!CK.on){CK.S.add(W.set.g);CK.on=true;CK.cur=W;
+    /* 헬기는 기체를 감추고(실내만), 차와 전투기는 바깥 차체/기수를 그대로 보여줌 */if(W.v.kind==='mheli'){CK.hiddenAir=W.v.g;W.v.g.visible=false;}}
+  /* 예전 1인칭 실내 소품 치우기 */try{if(dash.parent)dash.parent.remove(dash);if(FPI.g&&FPI.g.parent)FPI.g.parent.remove(FPI.g);if(P.car&&P.car.body)P.car.body.visible=true;if(P.car&&P.car.g){for(const o of P.car.g.children)if(o.isMesh&&o!==P.car.beam)o.visible=true;if(P.car.g.userData.ex)P.car.g.userData.ex.visible=true;}}catch(e){}
+  const v=W.v,g=v.g;g.updateMatrixWorld();g.getWorldQuaternion(CK.qv);CK.qi.copy(CK.qv).invert();camera.updateMatrixWorld();
+  CK.C.quaternion.copy(CK.qi).multiply(camera.quaternion);CK.C.position.set(0,0,0);CK.C.fov=camera.fov;CK.C.aspect=camera.aspect;CK.C.near=.02;CK.C.far=30;CK.C.updateProjectionMatrix();
+  /* 조명: 바깥 햇빛 방향을 탈것 기준으로 */const L=new THREE.Vector3().copy(sun.position).sub(sun.target.position).normalize().applyQuaternion(CK.qi);CK.sun.position.copy(L).multiplyScalar(5);CK.sun.target.position.set(0,0,0);
+  const day=1-(typeof NIGHT==='number'?NIGHT:0);CK.sun.intensity=.25+1.1*day;CK.amb.intensity=.28+.55*day;
+  /* 핸들·스틱·계기판 */const S=W.set;if(S.sw){const st=clamp(v._st||0,-1,1);S.sw.rotation.z+=((-st*1.7)-S.sw.rotation.z)*Math.min(1,10*dt);}
+  CK.gT-=dt;if(CK.gT<=0){CK.gT=.08;if(W.air){const sp=Math.abs(v.v||0)*3.6;ckGaugeDraw(sp,v.kind==='jet'?(v.thr||0):(v.rot||0),100,W.set.mode);}else{const sp=Math.abs(v.v||0)*3.6;const gear=Math.max(1,Math.min(6,1+Math.floor(sp/38))),rpm=.9+(sp%38)/38*5.2+(Math.abs(v.v)<.5?0:.4);ckGaugeDraw(sp,rpm/8,v.fuel===undefined?100:v.fuel,'car');}}}
+{const _uc=updateCamera;updateCamera=function(dt){_uc(dt);try{ckTick(dt);}catch(e){console.error('ck',e);}};}
+/* 비행기 1인칭에서 가까운 것이 잘리지 않게 (예전 near .6) — 실내는 따로 그려서 바깥 near는 그대로 둬도 됨 */
 
 requestAnimationFrame(frame);
 })();
