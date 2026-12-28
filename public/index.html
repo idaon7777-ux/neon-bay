@@ -8849,8 +8849,8 @@ function stepTank(a,dt,I){const sp=a.spec;a.rot=1;
 function airPose(a){if(a.parts&&a.parts.f35){try{const t_=performance.now()/1000;let dt_=Math.min(.1,Math.max(0,t_-(a._at||t_)));a._at=t_;if(a._sdt!=null){dt_=Math.min(.1,a._sdt);a._sdt=null;}const ci=(!a.dead&&a.ctlIn&&(a===P.ac||a._sdt===null))?a.ctlIn:{p:0,r:0,y:0};f35bAnim(a.parts.f35,ci,!!a.gear,dt_);const fp=a===P.ac&&view==='fp';for(const o of a.parts.f35.cab)o.visible=!fp;}catch(e){}}
   const g=a.g;g.position.set(a.x,a.y,a.z);g.rotation.y=a.yaw;g.rotation.x=-a.pitch;g.rotation.z=a.roll;
   if(a.kind==='jet'&&a.parts.fl){const on=a.ab&&a.engine;a.parts.fl.visible=on;if(a.parts.fl3)a.parts.fl3.visible=on;if(on){const k=.8+Math.random()*.5;a.parts.fl.scale.set(k,k,1);a.parts.fl3.scale.set(k,k,1);}}
-  if(a.parts.rotor){const spin=a.rot*(a.kind==='mheli'?34:30)*(1/60);a.rotA+=spin*(60*.016);a.parts.rotor.userData.blades.rotation.y=a.rotA;a.parts.rotor.userData.disc.material.opacity=Math.min(.45,a.rot*.5);a.parts.rotor.userData.blades.visible=a.rot<.55;
-    if(a.parts.tail){a.parts.tail.userData.blades.rotation.x=a.rotA*1.6;a.parts.tail.userData.disc.material.opacity=Math.min(.35,a.rot*.4);}}}
+  if(a.parts.rotor){const spin=a.rot*(a.kind==='mheli'?34:30)*(1/60);a.rotA+=spin*(60*.016);a.parts.rotor.userData.blades.rotation.y=a.rotA;a.parts.rotor.userData.disc.material.opacity=Math.min(rotorOp(a),a.rot*.9);a.parts.rotor.userData.blades.visible=a.rot<.55;
+    if(a.parts.tail){a.parts.tail.userData.blades.rotation.x=a.rotA*1.6;a.parts.tail.userData.disc.material.opacity=Math.min(.6,a.rot*.6);}}}
 /* ---- 표적 / 무기 ---- */
 var _tlT=-1,_tl=[];
 function airTL(){if(_tlT===time)return _tl;_tlT=time;const L=[];
@@ -14567,6 +14567,51 @@ function slumLot(ch,Pl,a,b,c,d,Y,R,pick){const w=c-a,e=d-b;if(w<6||e<6)return;
     bx(x-L2,Y+.25,z-W2,x+L2,Y+.95,z+W2,'#2a2522');bx(x-1,Y+.95,z-W2+.1,x+.9,Y+1.45,z+W2-.1,'#1d1a18');bx(x-L2-.02,Y+.5,z-W2-.02,x-L2+.6,Y+.9,z+W2+.02,'#6b3d22');bx(x+.4,Y+.9,z-W2,x+1.6,Y+1.0,z+W2,'#5a3220');
     for(const[i,j]of[[-1.4,-1],[1.4,-1],[-1.4,1],[1.4,1]])bx(x+i-.3,Y,z+j*W2-.12,x+i+.3,Y+.28,z+j*W2+.12,'#3a3a3a');ch.col.push({x0:x-2.2,z0:z-2.2,x1:x+2.2,z1:z+2.2,h:Y+1.4});}
   if(R(0,1)<.5){/* 폐타이어 더미 */const x=R(a+1.5,c-1.5),z=R(b+1.5,d-1.5);for(let i=0;i<5;i++){const y=Y+Math.floor(i/2)*.22;Pl.prism(x+(i%2)*.55-.27,z,y,y+.22,.36,.36,10,'#1a1a1a');}}}
+/* ---------- v169: 분수대 도로 침범 방지 · 로터 원판 정리 · 프레임 끊김 줄이기 ---------- */
+/* 1) 공원 분수대: 옛 격자 기준 중앙이 새 도로 위면 공원 안 빈 땅으로 옮기고, 없으면 만들지 않음 */
+function fountClear(ch,x,z,skip){const R=5.4;if(!landAtXZ(x,z))return false;
+  for(let i=0;i<=12;i++){const a=i/12*6.283,r=i?R:0,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;
+    if(rnNodeFoot(px,pz))return false;const g=AG.get(agk(Math.floor(px/AGC),Math.floor(pz/AGC)));
+    if(g)for(const s of g){if(s.e===undefined)continue;const E=NET.edges[s.e],w=E.hw+(E.sw||0)+.8;if(segD2(s,px,pz)<w*w)return false;}
+    for(const B of ch.builds||[])if(px>B.x0-1&&px<B.x1+1&&pz>B.z0-1&&pz<B.z1+1)return false;
+    for(const C of ch.col||[])if(C!==skip&&(C.x1-C.x0)*(C.z1-C.z0)>3&&px>C.x0&&px<C.x1&&pz>C.z0&&pz<C.z1)return false;}
+  return true;}
+{const _af=addFountain;addFountain=function(ch,mx,mz){if(typeof NET==='undefined'||!NET.ready)return _af(ch,mx,mz);
+  /* 분수대 자체 충돌 상자(10x10)도 같이 옮긴다 */const own=(ch.col||[]).find(C=>Math.abs((C.x0+C.x1)/2-mx)<.6&&Math.abs((C.z0+C.z1)/2-mz)<.6&&C.x1-C.x0>8&&C.x1-C.x0<12);
+  if(fountClear(ch,mx,mz,own))return _af(ch,mx,mz);const x0=ch.cx*CH,z0=ch.cz*CH;
+  for(let r=6;r<=48;r+=6)for(let k=0,n=Math.max(6,Math.round(r));k<n;k++){const a=k/n*6.283,x=mx+Math.cos(a)*r,z=mz+Math.sin(a)*r;if(x<x0+7||x>x0+CH-7||z<z0+7||z>z0+CH-7)continue;
+    if(fountClear(ch,x,z,own)){if(own){const dx=x-mx,dz=z-mz;own.x0+=dx;own.x1+=dx;own.z0+=dz;own.z1+=dz;}return _af(ch,x,z);}}
+  if(own){const i=ch.col.indexOf(own);if(i>=0)ch.col.splice(i,1);}};}
+/* 2) 로터 원판: 진한 회색 판 대신, 가장자리만 살짝 보이는 회전 잔상 */
+var ROTOR_TEX=(()=>{try{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),m=128;
+  const gr=g.createRadialGradient(m,m,0,m,m,m);gr.addColorStop(0,'rgba(20,20,20,0)');gr.addColorStop(.18,'rgba(20,20,20,.25)');gr.addColorStop(.6,'rgba(20,20,20,.18)');gr.addColorStop(.9,'rgba(20,20,20,.42)');gr.addColorStop(.97,'rgba(20,20,20,.5)');gr.addColorStop(1,'rgba(20,20,20,0)');
+  g.fillStyle=gr;g.beginPath();g.arc(m,m,m,0,6.283);g.fill();
+  for(let i=0;i<4;i++){const a0=i/4*6.283;g.fillStyle='rgba(15,15,15,.16)';g.beginPath();g.moveTo(m,m);g.arc(m,m,m*.97,a0,a0+.32);g.closePath();g.fill();}
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;}catch(e){return null;}})();
+{const _ba=buildAir;buildAir=function(kind){const a=_ba(kind);try{for(const k of['rotor','tail']){const r=a.parts&&a.parts[k];const d=r&&r.userData&&r.userData.disc;if(!d||!ROTOR_TEX)continue;
+  d.material.map=ROTOR_TEX;d.material.color.set(0xffffff);d.material.needsUpdate=true;d.castShadow=false;d.receiveShadow=false;d.renderOrder=2;}}catch(e){}return a;};}
+function rotorOp(a){/* 내가 탄 헬기를 위에서 내려다볼 때는 더 옅게 (화면을 덮지 않도록) */if(P.ac===a&&a.parts.rotor){const wy=a.g.position.y+(a.parts.rotor.position?a.parts.rotor.position.y:2);if(camera.position.y>wy-.3)return .2;}return .9;}
+/* 3) 행인 모델: 같은 생김새는 지오메트리를 재사용 (새 행인 만들 때 10ms+ 걸리던 것) */
+var HGC=new Map(),HGSET=new Set();
+function hgcWrap(fn,lodArg){return function(c,lod){if(lodArg&&lod)return fn.apply(this,arguments);let k;try{k=JSON.stringify(c);}catch(e){return fn.apply(this,arguments);}let e=HGC.get(k);
+  if(!e){const G=fn.call(this,c);e={G,refs:0,c:Object.assign({},c),t:0};for(const n in G)if(G[n]&&G[n].isBufferGeometry)HGSET.add(G[n]);HGC.set(k,e);
+    if(HGC.size>70){for(const[k2,e2]of HGC){if(HGC.size<=56)break;if(e2.refs>0||k2===k)continue;for(const n in e2.G){const g=e2.G[n];if(g&&g.isBufferGeometry){HGSET.delete(g);g.dispose();}}HGC.delete(k2);}}}
+  e.refs++;const o=Object.assign({},e.G);Object.defineProperty(o,'__hk',{value:k,enumerable:false});return o;};}
+if(typeof HB!=='undefined'&&HB&&HB.make)HB.make=hgcWrap(HB.make,true);else humanGeo=hgcWrap(humanGeo,false);
+{const _fh=freeHuman;freeHuman=function(h){try{if(h&&h.geo&&h.geo.__hk){const e=HGC.get(h.geo.__hk);if(e)e.refs=Math.max(0,e.refs-1);const own={};for(const n in h.geo){const g=h.geo[n];if(!HGSET.has(g))own[n]=g;}h.geo=own;}}catch(e){}return _fh(h);};}
+{const _rl=randLook;randLook=function(){if(HGC.size>=30&&Math.random()<.72){const L=[...HGC.values()];return Object.assign({},L[Math.floor(Math.random()*L.length)].c);}return _rl();};}
+/* 4) 높이 나는 중엔 행인 생성을 줄이고 한 번에 하나만 */
+{const _sp=spawnPed;let n_=0;spawnPed=function(){const a=P.ac;if(a&&a.kind!=='tank'){const agl=a.y-groundY(a.x,a.z);if(agl>45)return;if((n_++)%2)return;}return _sp();};}
+/* 5) 해상도 자동 조절: 프레임이 계속 느리면 렌더 해상도를 조금씩 낮추고, 여유 생기면 되돌림 */
+var DRES={base:0,sc:1,t:0,slow:0,fast:0};
+{const _sq=setQuality;setQuality=function(){const r=_sq.apply(this,arguments);DRES.base=renderer.getPixelRatio();DRES.sc=1;DRES.slow=DRES.fast=0;return r;};}
+function dresTick(dt){if(state!=='play')return;if(!DRES.base)DRES.base=renderer.getPixelRatio();const fm=window.__fm||16;DRES.t+=dt;
+  if(fm>23)DRES.slow+=dt;else DRES.slow=Math.max(0,DRES.slow-dt*.5);if(fm<16.5)DRES.fast+=dt;else DRES.fast=0;
+  if(DRES.t<2)return;let ns=DRES.sc;if(DRES.slow>1.5&&DRES.sc>.72)ns=Math.max(.72,DRES.sc-.1);else if(DRES.fast>5&&DRES.sc<1)ns=Math.min(1,DRES.sc+.07);
+  if(ns!==DRES.sc){DRES.sc=ns;DRES.t=0;DRES.slow=0;DRES.fast=0;try{renderer.setPixelRatio(DRES.base*ns);resize();}catch(e){}}}
+{const _u=updateV28;updateV28=function(dt){_u(dt);try{dresTick(dt);}catch(e){}};}
+/* 6) 나뭇잎 카드 가장자리: 알파 커버리지로 부드럽게 (위에서 볼 때 지글지글한 점박이 줄이기) */
+try{for(const m of[matLeafC,matFrond])if(m&&renderer.capabilities.isWebGL2){m.alphaToCoverage=true;m.needsUpdate=true;}}catch(e){}
 
 requestAnimationFrame(frame);
 })();
