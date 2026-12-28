@@ -8588,7 +8588,7 @@ function deptShoppers(dt){for(const s of DEPT.sh){const h=s.h;const dP=Math.hypo
 /* ============ v105: 항공기(전투기·헬기)·전차 탑승 시스템 ============ */
 const AIRS=[],AIR_EXTRA=[],AMIS=[],AFLR=[];
 const AIR_SPEC={
-  jet:{name:'F-35A 라이트닝 II',hp:800,armor:.3,vmax:165,vstall:26,vrot:33,gun:{ammo:520,rate:13,dmg:30,range:1100},mis:8,flares:14,H:1.6,price:0},
+  jet:{name:'F-35B 라이트닝 II',hp:800,armor:.3,vmax:165,vstall:26,vrot:33,gun:{ammo:520,rate:13,dmg:30,range:1100},mis:8,flares:14,H:1.6,price:0},
   mheli:{name:'AH-64D 아파치 공격헬기',hp:650,armor:.35,vmax:80,gun:{ammo:1500,rate:22,dmg:11,range:800},mis:12,flares:16,H:1.45},
   heli:{name:'벨 407 민간 헬기',hp:320,armor:.7,vmax:70,gun:null,mis:0,flares:0,H:1.5},
   tank:{name:'M1형 전차',hp:1000,armor:.14,vmax:18,gun:{ammo:700,rate:10,dmg:9,range:600},mis:40,flares:0,H:0}
@@ -8661,12 +8661,15 @@ function rotorMesh(len,n,w){const g=new THREE.Group();const disc=new THREE.Mesh(
   g.add(b);g.userData.blades=b;g.userData.disc=disc;return g;}
 function buildAir(kind){
   const g=new THREE.Group(),a={kind,g,parts:{}};
-  if(kind==='jet'){const m=new THREE.Mesh(airGeo('jet')||JET_GEO,matAir);m.castShadow=true;g.add(m);const cn=new THREE.Mesh(airGeo('jetc')||JET_CANOPY,matJetGlass);g.add(cn);
-    const gr=new THREE.Mesh(airGeo('jetg')||GEAR_GEO,matAir);g.add(gr);a.parts.gear=gr;
+  if(kind==='jet'){let F35=null;try{if(typeof F35B_PROF!=='undefined'&&F35B_PROF)F35=f35bInstance();}catch(e){console.error('f35b',e);F35=null;}
+    if(F35){g.add(F35.root);F35.root.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true;});a.parts.f35=F35;}
+    else{const m=new THREE.Mesh(airGeo('jet')||JET_GEO,matAir);m.castShadow=true;g.add(m);const cn=new THREE.Mesh(airGeo('jetc')||JET_CANOPY,matJetGlass);g.add(cn);
+    const gr=new THREE.Mesh(airGeo('jetg')||GEAR_GEO,matAir);g.add(gr);a.parts.gear=gr;}
     const fl=new THREE.Mesh(new THREE.ConeGeometry(.44,5.5,8,1,true),matFlame);fl.rotation.x=-Math.PI/2;fl.position.set(0,-.04,jZ(.955)-2.75);fl.visible=false;g.add(fl);a.parts.fl=fl;
     const fl2=fl.clone();fl2.scale.set(.001,.001,.001);a.parts.fl2=fl2;
     const lp=new THREE.Mesh(new THREE.ConeGeometry(.42,5.5,8,1,true),matFlame);lp.rotation.x=-Math.PI/2;lp.position.set(0,-.04,jZ(.955)-2.75);lp.scale.set(.6,.6,.6);lp.visible=false;g.add(lp);a.parts.fl3=lp;
-    a.eye=[0,1.18,1.25];a.chase=[24,6.5];}
+    a.eye=[0,1.18,1.25];a.chase=[24,6.5];
+    if(a.parts.f35){const F=a.parts.f35;for(const f of[a.parts.fl,a.parts.fl3])f.position.set(0,F.noz[1],F.noz[2]-2.75);a.parts.fl2.position.copy(a.parts.fl.position);a.eye=[0,F.eye[1]+.06,F.eye[2]];}}
   else if(kind==='mheli'||kind==='heli'){const mh=kind==='mheli';const m=new THREE.Mesh(airGeo(mh?'mheli':'heli')||(mh?MH_GEO:CH_GEO),matAir);m.castShadow=true;g.add(m);
     const cn=new THREE.Mesh(airGeo(mh?'mhc':'hc')||(mh?MH_CAN:CH_CAN),matAirGlass);g.add(cn);
     const R=mh?7.3:5.35,rot=rotorMesh(R,4,mh?.48:.32);rot.position.set(0,mh?1.82:1.68,mh?-.3:-.25);g.add(rot);a.parts.rotor=rot;
@@ -8770,7 +8773,7 @@ function airPlayerStep(dt){const a=P.ac;if(a.dead){airLeave(true);return;}
   airWeapons(a,dt);
   P.x=a.x;P.z=a.z;P.y=a.y-(a.spec.H||0)+(a.kind==='tank'?1:0);P.vy=0;P.grounded=false;P.model.g.position.set(a.x,a.y,a.z);}
 function airInputs0(){const K=keys,I={fwd:(K.KeyW?1:0)-(K.KeyS?1:0),yawIn:(K.KeyD?1:0)-(K.KeyA?1:0)};if(joy.on){I.fwd+=-joy.y;I.yawIn+=joy.x;}I.fwd=clamp(I.fwd,-1,1);I.yawIn=clamp(I.yawIn,-1,1);return I;}
-function stepJet(a,dt,I){const sp=a.spec,H=sp.H;
+function stepJet(a,dt,I){const sp=a.spec,H=sp.H;a._sdt=dt;a.ctlIn={p:I.pitch||0,r:I.roll||0,y:a.onGround?(I.roll||0):(I.roll||0)*.35+(I.strafe||0)*.8};
   const tgt=sp.vmax*(a.thr<.8?a.thr*.9:.72+(a.thr-.8)*1.4);let acc=(tgt-a.v)*.4;acc=clamp(acc,-22,a.onGround?13:(a.thr>.85?24:15));
   if(I.brake){if(a.onGround)acc=Math.min(acc,0)-16;else acc=Math.min(acc,0)-14;}if(a.onGround)acc-=.45;if(a.thr<.05&&a.onGround)acc-=1.2;
   if(a.engOff){a.thr=0;a.rot=Math.max(0,a.rot-dt/4);a.ab=false;}else if(a.rot<1){a.rot=Math.min(1,a.rot+dt/3.5);}if(a.rot<.9)acc=Math.min(acc,0);
@@ -8838,7 +8841,8 @@ function stepTank(a,dt,I){const sp=a.spec;a.rot=1;
   if(a.reload>0)a.reload-=dt;a.recoil=Math.max(0,(a.recoil||0)-dt*2.5);
   a.parts.tur.rotation.y=a.turYaw-a.yaw;a.parts.gun.rotation.x=-a.aimPitch;a.parts.gm.position.z=-(a.recoil||0)*.8;
   airPose(a);}
-function airPose(a){const g=a.g;g.position.set(a.x,a.y,a.z);g.rotation.y=a.yaw;g.rotation.x=-a.pitch;g.rotation.z=a.roll;
+function airPose(a){if(a.parts&&a.parts.f35){try{const t_=performance.now()/1000;let dt_=Math.min(.1,Math.max(0,t_-(a._at||t_)));a._at=t_;if(a._sdt!=null){dt_=Math.min(.1,a._sdt);a._sdt=null;}const ci=(!a.dead&&a.ctlIn&&(a===P.ac||a._sdt===null))?a.ctlIn:{p:0,r:0,y:0};f35bAnim(a.parts.f35,ci,!!a.gear,dt_);const fp=a===P.ac&&view==='fp';for(const o of a.parts.f35.cab)o.visible=!fp;}catch(e){}}
+  const g=a.g;g.position.set(a.x,a.y,a.z);g.rotation.y=a.yaw;g.rotation.x=-a.pitch;g.rotation.z=a.roll;
   if(a.kind==='jet'&&a.parts.fl){const on=a.ab&&a.engine;a.parts.fl.visible=on;if(a.parts.fl3)a.parts.fl3.visible=on;if(on){const k=.8+Math.random()*.5;a.parts.fl.scale.set(k,k,1);a.parts.fl3.scale.set(k,k,1);}}
   if(a.parts.rotor){const spin=a.rot*(a.kind==='mheli'?34:30)*(1/60);a.rotA+=spin*(60*.016);a.parts.rotor.userData.blades.rotation.y=a.rotA;a.parts.rotor.userData.disc.material.opacity=Math.min(.45,a.rot*.5);a.parts.rotor.userData.blades.visible=a.rot<.55;
     if(a.parts.tail){a.parts.tail.userData.blades.rotation.x=a.rotA*1.6;a.parts.tail.userData.disc.material.opacity=Math.min(.35,a.rot*.4);}}}
@@ -14159,6 +14163,264 @@ function rnSeasonDoor(ch,Pl,f,mx,mz){const s=SEA.s,Y=.18,ax=f==='w'||f==='e',sg=
 /* 꽃잎 색 (잎 텍스처를 만들 때 한 번): 봄 벚꽃 분홍 · 여름 초록 잎 · 가을 단풍 · 겨울 마른 잎 */
 function rnFlowerCol(Rr){const s=rnSeasonOf();if(s==='spring')return`hsl(${Rr(328,352)|0},${Rr(62,82)|0}%,${Rr(76,90)|0}%)`;if(s==='summer')return`hsl(${Rr(88,122)|0},${Rr(38,55)|0}%,${Rr(28,46)|0}%)`;
   if(s==='autumn')return`hsl(${Rr(8,46)|0},${Rr(78,92)|0}%,${Rr(40,58)|0}%)`;return`hsl(${Rr(22,34)|0},${Rr(22,34)|0}%,${Rr(38,55)|0}%)`;}
+
+/* ---------- F-35B 인스턴스: 템플릿 1번 생성 후 복제, 조종면·바퀴 애니메이션 ---------- */
+var F35B_PROF={"plan":{"58":0.5999999999999943,"60":1.5999999999999943,"62":2.5999999999999943,"64":3.5999999999999943,"66":4.599999999999994,"68":5.599999999999994,"70":7.599999999999994,"72":8.599999999999994,"74":9.599999999999994,"76":10.599999999999994,"78":10.599999999999994,"80":11.599999999999994,"82":12.599999999999994,"84":13.599999999999994,"86":14.599999999999994,"88":14.599999999999994,"90":15.599999999999994,"92":15.599999999999994,"94":16.599999999999994,"96":16.599999999999994,"98":16.599999999999994,"100":17.599999999999994,"102":17.599999999999994,"104":17.599999999999994,"106":17.599999999999994,"108":18.599999999999994,"110":18.599999999999994,"112":18.599999999999994,"114":18.599999999999994,"116":19.599999999999994,"118":19.599999999999994,"120":19.599999999999994,"122":19.599999999999994,"124":20.599999999999994,"126":20.599999999999994,"128":20.599999999999994,"130":20.599999999999994,"132":21.599999999999994,"134":21.599999999999994,"136":21.599999999999994,"138":21.599999999999994,"140":21.599999999999994,"142":22.599999999999994,"144":22.599999999999994,"146":22.599999999999994,"148":22.599999999999994,"150":23.599999999999994,"152":23.599999999999994,"154":23.599999999999994,"156":23.599999999999994,"158":24.599999999999994,"160":24.599999999999994,"162":24.599999999999994,"164":24.599999999999994,"166":25.599999999999994,"168":25.599999999999994,"170":25.599999999999994,"172":25.599999999999994,"174":26.599999999999994,"176":26.599999999999994,"178":26.599999999999994,"180":26.599999999999994,"182":27.599999999999994,"184":27.599999999999994,"186":27.599999999999994,"188":27.599999999999994,"190":28.599999999999994,"192":28.599999999999994,"194":28.599999999999994,"196":29.599999999999994,"198":29.599999999999994,"200":49.599999999999994,"202":50.599999999999994,"204":51.599999999999994,"206":52.599999999999994,"208":53.599999999999994,"210":54.599999999999994,"212":55.599999999999994,"214":55.599999999999994,"216":56.599999999999994,"218":56.599999999999994,"220":56.599999999999994,"222":56.599999999999994,"224":56.599999999999994,"226":56.599999999999994,"228":56.599999999999994,"230":57.599999999999994,"232":57.599999999999994,"234":57.599999999999994,"236":57.599999999999994,"238":57.599999999999994,"240":57.599999999999994,"242":57.599999999999994,"244":57.599999999999994,"246":57.599999999999994,"248":57.599999999999994,"250":57.599999999999994,"252":57.599999999999994,"254":57.599999999999994,"256":58.599999999999994,"258":58.599999999999994,"260":58.599999999999994,"262":58.599999999999994,"264":58.599999999999994,"266":58.599999999999994,"268":58.599999999999994,"270":58.599999999999994,"272":58.599999999999994,"274":58.599999999999994,"276":58.599999999999994,"278":58.599999999999994,"280":59.599999999999994,"282":59.599999999999994,"284":59.599999999999994,"286":59.599999999999994,"288":59.599999999999994,"290":59.599999999999994,"292":59.599999999999994,"294":59.599999999999994,"296":60.599999999999994,"298":61.599999999999994,"300":61.599999999999994,"302":61.599999999999994,"304":61.599999999999994,"306":65.6,"308":66.6,"310":67.6,"312":68.6,"314":69.6,"316":71.6,"318":72.6,"320":74.6,"322":76.6,"324":80.6,"326":83.6,"328":86.6,"330":89.6,"332":92.6,"334":95.6,"336":98.6,"338":101.6,"340":103.6,"342":106.6,"344":109.6,"346":112.6,"348":115.6,"350":118.6,"352":121.6,"354":124.6,"356":127.6,"358":130.6,"360":133.6,"362":136.6,"364":139.6,"366":142.6,"368":145.6,"370":148.6,"372":151.6,"374":153.6,"376":157.6,"378":160.6,"380":162.6,"382":165.6,"384":168.6,"386":172.6,"388":174.6,"390":177.6,"392":178.6,"394":178.6,"396":178.6,"398":178.6,"400":178.6,"402":179.6,"404":179.6,"406":179.6,"408":179.6,"410":179.6,"412":179.6,"414":179.6,"416":179.6,"418":179.6,"420":179.6,"422":179.6,"424":179.6,"426":179.6,"428":179.6,"430":179.6,"432":178.6,"434":178.6,"436":178.6,"438":178.6,"440":178.6,"442":178.6,"444":177.6,"446":170.6,"448":161.6,"450":152.6,"452":145.6,"454":137.6,"456":129.6,"458":121.6,"460":113.6,"462":104.6,"464":97.6,"466":89.6,"468":80.6,"470":72.6,"472":64.6,"474":62.599999999999994,"476":63.599999999999994,"478":64.6,"480":65.6,"482":65.6,"484":66.6,"486":67.6,"488":68.6,"490":69.6,"492":70.6,"494":71.6,"496":74.6,"498":77.6,"500":79.6,"502":83.6,"504":85.6,"506":88.6,"508":91.6,"510":94.6,"512":98.6,"514":100.6,"516":103.6,"518":106.6,"520":109.6,"522":112.6,"524":115.6,"526":118.6,"528":121.6,"530":121.6,"532":121.6,"534":121.6,"536":121.6,"538":121.6,"540":121.6,"542":121.6,"544":121.6,"546":121.6,"548":121.6,"550":121.6,"552":121.6,"554":121.6,"556":121.6,"558":121.6,"560":112.6,"562":105.6,"564":97.6,"566":90.6,"568":82.6,"570":73.6,"572":65.6,"574":57.599999999999994,"576":49.599999999999994,"578":41.599999999999994},"sideT":{"34":425,"36":424,"38":423,"40":422,"42":421,"44":420,"46":420,"48":419,"50":419,"52":418,"54":418,"56":417,"58":417,"60":416,"62":415,"64":415,"66":414,"68":413,"70":411,"72":410,"74":409,"76":408,"78":406,"80":405,"82":404,"84":403,"86":402,"88":402,"90":401,"92":401,"94":401,"96":400,"98":401,"100":401,"102":401,"104":401,"106":401,"108":401,"110":401,"112":401,"114":402,"116":402,"118":402,"120":402,"122":402,"124":402,"126":403,"128":403,"130":403,"132":403,"134":403,"136":403,"138":403,"140":403,"142":403,"144":403,"146":403,"148":403,"150":404,"152":404,"154":404,"156":404,"158":404,"160":404,"162":404,"164":405,"166":405,"168":405,"170":405,"172":405,"174":405,"176":405,"178":405,"180":405,"182":405,"184":405,"186":405,"188":406,"190":406,"192":406,"194":406,"196":406,"198":406,"200":406,"202":406,"204":406,"206":406,"208":406,"210":406,"212":406,"214":406,"216":406,"218":406,"220":406,"222":406,"224":406,"226":406,"228":407,"230":407,"232":407,"234":407,"236":407,"238":407,"240":407,"242":407,"244":407,"246":407,"248":407,"250":407,"252":407,"254":405,"256":403,"258":400,"260":398,"262":396,"264":394,"266":392,"268":389,"270":387,"272":385,"274":382,"276":380,"278":379,"280":379,"282":379,"284":379,"286":379,"288":379,"290":379,"292":379,"294":379,"296":379,"298":379,"300":379,"302":379,"304":418,"306":418,"308":419,"310":419,"312":420,"314":421,"316":422},"sideB":{"34":427,"36":428,"38":429,"40":430,"42":431,"44":432,"46":432,"48":433,"50":434,"52":434,"54":435,"56":436,"58":437,"60":437,"62":437,"64":437,"66":438,"68":437,"70":437,"72":436,"74":437,"76":437,"78":437,"80":437,"82":437,"84":437,"86":437,"88":437,"90":437,"92":438,"94":438,"96":438,"98":438,"100":438,"102":438,"104":438,"106":438,"108":438,"110":438,"112":439,"114":439,"116":439,"118":439,"120":439,"122":439,"124":439,"126":439,"128":439,"130":439,"132":439,"134":440,"136":440,"138":440,"140":441,"142":441,"144":441,"146":442,"148":442,"150":442,"152":442,"154":442,"156":442,"158":442,"160":442,"162":442,"164":442,"166":442,"168":441,"170":442,"172":442,"174":442,"176":442,"178":442,"180":442,"182":442,"184":442,"186":442,"188":442,"190":442,"192":442,"194":442,"196":442,"198":442,"200":442,"202":442,"204":442,"206":442,"208":442,"210":442,"212":442,"214":442,"216":442,"218":442,"220":442,"222":442,"224":442,"226":442,"228":442,"230":442,"232":442,"234":442,"236":442,"238":442,"240":442,"242":442,"244":442,"246":442,"248":441,"250":441,"252":441,"254":441,"256":440,"258":440,"260":440,"262":439,"264":439,"266":439,"268":438,"270":438,"272":437,"274":437,"276":437,"278":436,"280":434,"282":433,"284":432,"286":429,"288":429,"290":429,"292":428,"294":428,"296":427,"298":426,"300":426,"302":425,"304":425,"306":424,"308":424,"310":424,"312":424,"314":423,"316":423},"canT":{"124":0.5999999999999943,"125":1.5999999999999943,"126":2.5999999999999943,"127":2.5999999999999943,"128":4.599999999999994,"129":7.599999999999994,"130":7.599999999999994,"131":7.599999999999994,"132":7.599999999999994,"133":8.599999999999994,"134":7.599999999999994,"135":8.599999999999994,"136":8.599999999999994,"137":8.599999999999994,"138":9.599999999999994,"139":8.599999999999994,"140":9.599999999999994,"141":9.599999999999994,"142":9.599999999999994,"143":9.599999999999994,"144":12.599999999999994,"145":12.599999999999994,"146":12.599999999999994,"147":12.599999999999994,"148":12.599999999999994,"149":13.599999999999994,"150":13.599999999999994,"151":13.599999999999994,"152":14.599999999999994,"153":14.599999999999994,"154":15.599999999999994,"155":15.599999999999994,"156":16.599999999999994,"157":12.599999999999994,"158":15.599999999999994,"159":16.599999999999994,"160":16.599999999999994,"161":16.599999999999994,"162":16.599999999999994,"163":16.599999999999994,"164":16.599999999999994,"165":16.599999999999994,"166":16.599999999999994,"167":16.599999999999994,"168":16.599999999999994,"169":16.599999999999994,"170":16.599999999999994,"171":16.599999999999994,"172":16.599999999999994,"173":16.599999999999994,"174":16.599999999999994,"175":16.599999999999994,"176":16.599999999999994,"177":16.599999999999994,"178":16.599999999999994,"179":16.599999999999994,"180":16.599999999999994,"181":16.599999999999994,"182":16.599999999999994,"183":16.599999999999994,"184":16.599999999999994,"185":16.599999999999994,"186":16.599999999999994,"187":16.599999999999994,"188":16.599999999999994,"189":16.599999999999994,"190":16.599999999999994,"191":13.599999999999994,"192":11.599999999999994,"193":7.599999999999994},"canS":{"80":408,"81":408,"82":407,"83":407,"84":407,"85":407,"86":407,"87":406,"88":406,"89":406,"90":405,"91":405,"92":404,"93":404,"94":403,"95":403,"96":403,"97":403,"98":403,"99":403,"100":403,"101":404,"102":404,"103":405}};
+function F35B_BUILD(PROF){
+const SC=.0296,SS=.054,L0=7.7;
+const keys=o=>Object.keys(o).map(Number).sort((a,b)=>a-b);
+const mk=o=>{const k=keys(o);return x=>{if(x<=k[0])return o[k[0]];if(x>=k[k.length-1])return o[k[k.length-1]];let i=0;while(k[i+1]<x)i++;const a=k[i],b=k[i+1],t=(x-a)/(b-a);return o[a]+(o[b]-o[a])*t;};};
+const sm=(o,r)=>{const k=keys(o),v=k.map(x=>o[x]),out={};k.forEach((x,i)=>{let s=0,n=0;for(let j=Math.max(0,i-r);j<=Math.min(k.length-1,i+r);j++){s+=v[j];n++;}out[x]=Math.abs(v[i]-s/n)>6?v[i]:s/n;});return out;};
+const plan=mk(sm(PROF.plan,3)),sT=mk(sm(PROF.sideT,3)),sB=mk(sm(PROF.sideB,3)),cT=mk(PROF.canT),cS=mk(PROF.canS);
+const topX=d=>59+d/SC,sideX=d=>33+d/SS,Z=d=>L0-d;
+const T=d=>{const xs=sideX(d);let y;if(xs>=250){const y0=sT(250);y=y0+(xs-250)/(318-250)*(421-y0);}else y=sT(xs);return(425-y)*SS;};
+const Bt=d=>{const xs=sideX(d);let y=sB(xs);if(xs>292)y=Math.min(y,sB(292)-(xs-292)*.6);return(425-y)*SS;};
+const lin=(pts)=>x=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const[a,p]=pts[i-1],[b,q]=pts[i];return p+(q-p)*(x-a)/(b-a);}return pts[pts.length-1][1];};
+/* 그림의 위에서 본 모습에서 잰 값 (원본 px, 중심선 기준 반폭) */
+const SW=lin([[58, 0.5], [80, 5.5], [100, 8.5], [120, 8], [130, 8], [160, 15.5], [190, 15], [200, 12], [210, 18], [220, 20.5], [240, 22.5], [300, 22], [380, 17], [440, 16], [500, 13], [504, 13]]); /* 등줄기 끝 = 위쪽 접힘선 */
+const MW=lin([[58, 1.5], [80, 12], [100, 17], [120, 19.5], [180, 25.5], [200, 29.5], [220, 33.5], [240, 33], [290, 32], [300, 31], [380, 26], [460, 24.5], [504, 23]]); /* 어깨선 = 몸통에서 엔진으로 이어지는 선 */
+const BWfull=x=>x<184?plan(x):x<204?plan(184)+(plan(206)-plan(184))*(x-184)/20:x<306?plan(x):x<470?plan(305)+(54-plan(305))*(x-306)/164:54-31*Math.min(1,(x-470)/34);
+const BW=d=>Math.max(.03,BWfull(topX(d))*SC),BWf=d=>{const x=topX(d);return Math.max(.03,Math.min(BWfull(x),x<184?plan(x):plan(184)+(x-184)*.12)*SC);};
+const Hfr=lin([[58, 0.1], [120, 0.12], [160, 0.15], [200, 0.3], [235, 0.5], [300, 0.55], [380, 0.72], [504, 0.74]]); /* 어깨선 높이 비율 */
+const CB=d=>d>1.85&&d<4.2?Math.pow(Math.sin((d-1.85)/2.35*Math.PI),.6):0,Tb=d=>d>1.85&&d<4.2?Math.min(T(d),T(1.85)+(T(4.2)-T(1.85))*(d-1.85)/2.35):T(d);
+const DE=(504-59)*SC,YN=(Tb(DE-.6)*.45+Bt(DE-.6)*.55);/* 노즐 중심 높이 */const RN=.66;
+const LAT={2:.24,3:.24,4:.1,5:-.12,6:-.05,7:.06},DF=5.25,IK=[[3,.97],[4,.985],[5,1],[6,.93],[7,.72]];/* 입구 테두리: 바깥 모서리가 앞으로 나온 뾰족한 모양 */
+const DSI=d=>d>3.3&&d<4.9?Math.sin((d-3.3)/1.6*Math.PI)*.07:0;/* 입구 안쪽 동체 혹(DSI) */
+function sect(d,full){const x=topX(d),W=BW(d),Wf=BWf(d),fq=x>468?Math.min(1,(x-468)/36):0,t=Tb(d)+(YN+.6-Tb(d))*fq*fq,b=Bt(d)+(YN-.66-Bt(d))*fq,h=Math.max(.04,t-b),cf=d<2.5?.46:d<4?.46+(d-2.5)/1.5*.12:.58,C=b+cf*h;
+  let sw=Math.min(SW(x)*SC,W*.6),mw=Math.min(MW(x)*SC,W*.985);if(mw<sw+.02)mw=Math.min(W*.99,sw+.02);
+  const Hs=C+(t-C)*Hfr(x),rear=x>330?Math.min(1,(x-330)/60):0;
+  const Hd0=C+(Hs-C)*.55,Hd=Hd0+(Hs-.05-Hd0)*rear,Cc=C+(Math.max(C,Hd-.16)-C)*rear,dx=W-mw;
+  const P=[[0,t],[sw*.55,t-.015],[sw,t-.05*Math.min(1,h)],[mw,Hs],[mw+dx*.55,Hd],[W,Cc],[W*.93,Cc-.1*h],[Math.max(mw,W*.72),b+.07*h],[Math.max(sw,W*.36),b],[0,b]];
+  /* 공기입구: 입구 테두리가 위는 앞, 아래는 뒤로 기울어짐 (실기처럼 경사진 입구). 입구 앞쪽은 좁은 앞동체 폭 */
+  /* 공기입구 구간(입구~DF): 몸통은 좁은 앞동체로 계속, 바깥 덮개는 따로 만듦 */
+  if(!full&&d<DF&&Wf<W-.01){for(const[k,r]of IK)P[k][0]=Math.min(P[k][0],Wf*r+(k==5||k==6?DSI(d):0));if(P[3][0]<P[2][0]+.02)P[3][0]=P[2][0]+.02;}
+  /* 엉덩이: 노즐 앞에서 단면이 노즐과 같은 원으로 자연스럽게 바뀜 */
+  if(fq>0){const k2=fq*fq*(3-2*fq);for(let k=0;k<P.length;k++){const a=Math.PI/2-Math.PI*k/(P.length-1);P[k][0]+=(RN*Math.cos(a)-P[k][0])*k2;P[k][1]+=(YN+RN*Math.sin(a)-P[k][1])*k2;}}
+  return P;}
+const C=d=>sect(d)[5][1],HD=d=>sect(d)[4][1],HS=d=>sect(d)[3][1];
+/* 각진 로프트: 단면의 변마다 따로 만들어 접힘선이 진짜 모서리가 되게 */
+function crease(S,zs,mirror){const P=[],I=[];const add=(A,B)=>{const base=P.length/3;for(let i=0;i<S.length;i++){P.push(...A(i),...B(i));}for(let i=0;i<S.length-1;i++){const a=base+i*2,b=a+1,c=a+3,dd=a+2;I.push(a,dd,b,b,dd,c);}};
+  const n=S[0].length;for(let k=0;k<n-1;k++){add(i=>[S[i][k][0],S[i][k][1],zs[i]],i=>[S[i][k+1][0],S[i][k+1][1],zs[i]]);if(mirror)add(i=>[-S[i][k+1][0],S[i][k+1][1],zs[i]],i=>[-S[i][k][0],S[i][k][1],zs[i]]);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;}
+function capG(sec,z){const pts=[...sec,...sec.slice(1,-1).reverse().map(p=>[-p[0],p[1]])],P=[0,(sec[0][1]+sec[sec.length-1][1])/2,z],I=[];for(const p of pts)P.push(p[0],p[1],z);for(let k=0;k<pts.length;k++){const a=1+k,b=1+(k+1)%pts.length;I.push(0,a,b);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;}
+function polyG(sec,z){const P=[],I=[];for(const p of sec)P.push(p[0],p[1],z);for(let k=1;k<sec.length-1;k++)I.push(0,k,k+1);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;}
+function loft(R,cap){const N=R[0].length,P=[],I=[];for(const r of R)for(const p of r)P.push(...p);
+  for(let i=0;i<R.length-1;i++)for(let k=0;k<N;k++){const k2=(k+1)%N,a=i*N+k,b=i*N+k2,c=(i+1)*N+k2,d=(i+1)*N+k;I.push(a,c,b,a,d,c);}
+  if(cap){for(const ri of[0,R.length-1]){let cx=0,cy=0,cz=0;for(const p of R[ri]){cx+=p[0];cy+=p[1];cz+=p[2];}const ci=P.length/3;P.push(cx/N,cy/N,cz/N);for(let k=0;k<N;k++){const a=ri*N+k,b=ri*N+(k+1)%N;if(ri)I.push(ci,b,a);else I.push(ci,a,b);}}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;}
+function fixOut(g,cx,cy){/* 법선이 안쪽이면 뒤집기 */const p=g.attributes.position,n=g.attributes.normal;let s=0;for(let i=0;i<p.count;i+=7)s+=n.getX(i)*(p.getX(i)-cx)+n.getY(i)*(p.getY(i)-cy);if(s<0){const ix=g.index.array;for(let i=0;i<ix.length;i+=3){const t=ix[i+1];ix[i+1]=ix[i+2];ix[i+2]=t;}g.computeVertexNormals();}return g;}
+function surf(r,t){/* 날개 단면: p=[x,y], le/te=d, th=두께, n=두께 방향 */const sec=s=>{const c=s.te-s.le,n=s.n||[0,1],at=(f,o)=>[s.p[0]+n[0]*o,s.p[1]+n[1]*o,Z(s.le+f*c)];return[at(0,0),at(.1,s.th*.36),at(.35,s.th*.5),at(.7,s.th*.34),at(1,0),at(.7,-s.th*.24),at(.35,-s.th*.36),at(.1,-s.th*.26)];};
+  const R=[sec(r)];for(let k=1;k<=4;k++){const f=k/4,m={p:[r.p[0]+(t.p[0]-r.p[0])*f,r.p[1]+(t.p[1]-r.p[1])*f],le:r.le+(t.le-r.le)*f,te:r.te+(t.te-r.te)*f,th:r.th+(t.th-r.th)*f,n:r.n};R.push(sec(m));}
+  const g=loft(R,true);return g;}
+/* ===== F-35B (3D 뷰어와 같은 모델) : 그림 패널을 한 장의 아틀라스로 굽고 표준 재질로 렌더 ===== */
+const PXM=128,mkCv=(w,h,c0)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=c0;x.fillRect(0,0,w,h);return c;};
+const BASE='rgb(128,128,128)',cvT=mkCv(2048,1536,BASE),cvB=mkCv(2048,1536,BASE),cvS=mkCv(2048,576,BASE),ATL=mkCv(2048,4096,BASE);
+const ATX=new THREE.CanvasTexture(ATL);ATX.flipY=false;ATX.anisotropy=4;
+/* 그림은 128=기본색. 재질 색이 곱해짐(×2) */
+/* 그림(선형) 128 = ×0.5 → 색을 2배로 넣어 기본색 유지. 기본색은 사진보다 살짝 어두운 회색 */
+const F35_C=new THREE.Color('#6c7178').convertSRGBToLinear();
+const mat=new THREE.MeshStandardMaterial({color:F35_C.clone().multiplyScalar(255/128),map:ATX,roughness:.5,metalness:.35,envMapIntensity:1.05});
+const matPlain=new THREE.MeshStandardMaterial({color:F35_C.clone(),roughness:.55,metalness:.3});
+/* 면마다 위/아래/옆 투영을 골라 아틀라스 UV를 줌 (원래 위치 op 기준) */
+function atlasify(g){if(g.index){const op=g.attributes.op;g.deleteAttribute('op');const ng=g.toNonIndexed();if(op){g.setAttribute('op',op);const o2=new THREE.BufferGeometry();o2.setAttribute('position',op);o2.setIndex(g.index);ng.setAttribute('op',o2.toNonIndexed().attributes.position);}
+   for(const k in ng.attributes)g.setAttribute(k,ng.attributes[k]);g.setIndex(null);}
+ const p=(g.attributes.op||g.attributes.position).array,uv=new Float32Array(p.length/3*2),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+ for(let i=0;i<p.length;i+=9){a.set(p[i],p[i+1],p[i+2]);b.set(p[i+3],p[i+4],p[i+5]);c.set(p[i+6],p[i+7],p[i+8]);const n=b.clone().sub(a).cross(c.clone().sub(a));const ln=n.length()||1,ny=n.y/ln;
+  for(let k=0;k<3;k++){const x=p[i+k*3],y=p[i+k*3+1],z=p[i+k*3+2],d=L0-z,j=(i/3+k)*2;
+   if(ny>.45){uv[j]=d/16;uv[j+1]=(x+6)*PXM/4096;}else if(ny<-.45){uv[j]=d/16;uv[j+1]=(1536+(x+6)*PXM)/4096;}else{uv[j]=d/16;uv[j+1]=(3072+(2.9-y)*PXM)/4096;}}}
+ g.setAttribute('uv',new THREE.BufferAttribute(uv,2));}
+const grp=new THREE.Group();
+const TSf=lin([[0,0],[.04,.55],[.12,.85],[.3,1],[.55,.82],[.8,.42],[1,0]]),BSf=lin([[0,0],[.04,.45],[.12,.75],[.3,.85],[.55,.7],[.8,.35],[1,0]]);
+/* 경첩 부품: 축 a→b 둘레로 회전. 양수 = 뒷전이 아래(또는 오른쪽) */
+const HINGES=[];
+function hinged(g,a,b,probe,sense){const A=new THREE.Vector3(...a),Bv=new THREE.Vector3(...b),ax=Bv.clone().sub(A).normalize();g.setAttribute('op',g.attributes.position.clone());
+  atlasify(g);g.translate(-A.x,-A.y,-A.z);const me=new THREE.Mesh(g,mat);me.castShadow=true;const pv=new THREE.Object3D();pv.position.copy(A);pv.add(me);grp.add(pv);
+  /* 방향 맞추기: 작은 양의 회전에서 probe 점이 sense 방향으로 가야 함 */
+  const p=new THREE.Vector3(...probe).sub(A),q=p.clone().applyAxisAngle(ax,.1);if((q.x-p.x)*sense[0]+(q.y-p.y)*sense[1]<0)ax.negate();
+  const h={pv,ax,ang:0,target:0,set(v){this.ang=v;pv.quaternion.setFromAxisAngle(ax,v);}};HINGES.push(h);return h;}
+/* 평면형 날개면: secs=[{u,f0,f1}], 각 단면에서 시위 f0..f1 */
+function planSurf(rLE,rTE,tLE,tTE,thR,thT,secs,map,sym){const FR=[0,.04,.12,.3,.55,.8,1],R=[];
+  for(const s of secs){const u=s.u,le=[rLE[0]+(tLE[0]-rLE[0])*u,rLE[1]+(tLE[1]-rLE[1])*u],te=[rTE[0]+(tTE[0]-rTE[0])*u,rTE[1]+(tTE[1]-rTE[1])*u],th=thR+(thT-thR)*u,top=[],bot=[];
+    for(const fr of FR){const f=s.f0+(s.f1-s.f0)*fr,sp=le[0]+(te[0]-le[0])*f,d=le[1]+(te[1]-le[1])*f,tt=TSf(f),bb=sym?TSf(f):BSf(f),lip=(fr==0&&s.f0>0)?.6:1;
+      top.push(map(sp,d,th*.5*Math.max(tt,s.f0>0&&fr==0?TSf(s.f0)*.85:0)));bot.push(map(sp,d,-th*(sym?.5:.4)*Math.max(bb,s.f0>0&&fr==0?(sym?TSf(s.f0):BSf(s.f0))*.85:0)));}
+    R.push([...top,...bot.slice(1,-1).reverse()]);}
+  return loft(R,true);}
+const add=(g,m)=>{if(!m){if(!g.attributes.op)g.setAttribute('op',g.attributes.position.clone());atlasify(g);}const me=new THREE.Mesh(g,m||mat);if(!m)me.castShadow=true;grp.add(me);return me;};
+/* 동체 */const DEND=(504-59)*SC,zs=[],S=[];for(let d=.03;d<DEND;d+=d<1?.06:d>3.6&&d<5.4?.04:d<5?.08:.12){S.push(sect(d));zs.push(Z(d));}
+S.push(sect(DEND));zs.push(Z(DEND));add(crease(S,zs,true));add(capG(S[S.length-1],zs[zs.length-1]));
+/* 주익: 날개 뿌리 = 어깨선. 실기 배치: 앞전 플랩(앞전 거의 전체), 뒷전 안쪽은 고정, 바깥쪽 대부분이 플래퍼론, 날개 끝 고정 */
+const FLAP=[],LEF=[],WG={};/* 단면 고리: 앞·뒤 끝 점을 겹쳐 넣어 끝면 때문에 표면 음영이 어두워지지 않게 */const RING=(top,bot)=>[...top,top[top.length-1],bot[bot.length-1],...bot.slice(1,-1).reverse(),bot[0],top[0]];
+{const LE=lin([[22,286],[61,312],[179,395]]),TE=lin([[22,479],[62,474],[179,446]]),FR=[0,.04,.12,.3,.55,.8,1];
+ const dOf=px=>(px-59)*SC;WG.le=x=>dOf(LE(x/SC));WG.te=x=>dOf(TE(x/SC));
+ const inner=(k,d)=>{const sc=sect(d);const p=k==0?sc[3]:k==1?sc[4]:sc[5];return[p[0]+(k==0?-.01:0),p[1]+.012];};
+ const secs=[];
+ for(const k of[0,1,2]){const sm=sect(dOf(400)),hx=(k==0?sm[3][0]:k==1?sm[4][0]:sm[5][0])/SC,le=dOf(LE(hx)),te=dOf(Math.min(TE(hx),479));
+   const top=[],bot=[];for(let i=0;i<FR.length;i++){const f=FR[i],d=le+f*(te-le),xy=inner(k,d),cc=sect(d)[5][1];const base=xy[1]-(k==2?.02:0);top.push([xy[0],base+(k==2?.04*TSf(f):.004*TSf(f)),d]);bot.push([xy[0],(k==2?cc-.02-.16*BSf(f):cc-.3),d]);}
+   secs.push([top,bot]);}
+ const e=secs[2][0],yE=e.reduce((a,p)=>a+p[1],0)/e.length,xE=e.reduce((a,p)=>a+p[0],0)/e.length;
+ const thX=lin([[xE+.35,.2],[2.6,.15],[3.9,.1],[5.3,.055]]),dyX=lin([[xE+.35,-.015],[2.6,-.04],[3.9,-.08],[5.3,-.12]]);
+ const yAt=(x,f,top)=>{const th=thX(x),yb=yE+dyX(x);return top?yb+th*.55*TSf(f):yb-th*.45*BSf(f);};
+ const outer=(x,f0,f1)=>{if(typeof f0=='function')f0=f0(x);if(typeof f1=='function')f1=f1(x);const hx=x/SC,le=dOf(LE(hx)),te=dOf(TE(hx)),top=[],bot=[];
+   for(const fr of FR){const f=f0+(f1-f0)*fr,d=le+f*(te-le),bl=1;top.push([x,yE+dyX(x)+(yAt(x,f,true)-yE-dyX(x))*bl,d]);bot.push([x,yE+dyX(x)+(yAt(x,f,false)-yE-dyX(x))*bl,d]);}return[top,bot];};
+ const FW=.42,X0=Math.max(xE+.5,1.95),XM=3.45,X1=4.85,LC=.12,L0x=X0,L1x=5.12,FC=x=>1-FW/(WG.te(x)-WG.le(x));Object.assign(WG,{FC,X0,XM,X1,LC,L0x,L1x,xE});/* 플랩: 뒷전에서 일정한 폭(직사각형) */
+ const SEC=[[xE+.35,0,1],[X0-.01,0,1],[X0,0,FC],[2.7,0,FC],[XM,0,FC],[4.1,0,FC],[X1,0,FC],[X1+.01,0,1],[5.3,0,1]];
+ for(const [x,f0,f1] of SEC)secs.push(outer(x,f0,f1));
+ const part=(xs,f0,f1,s)=>{const R=[];for(const x of xs){const[top,bot]=outer(x,f0,f1);R.push(RING(top,bot).map(p=>[s*p[0],p[1],Z(p[2])]));}return loft(R,true);};
+ for(const s of[1,-1]){const Rr=secs.map(([top,bot])=>RING(top,bot).map(p=>[s*p[0],p[1],Z(p[2])]));add(fixOut(loft(Rr,true),s*3,yE));
+   const hp=(x,f)=>{const le=WG.le(x),te=WG.te(x);return[s*x,(yAt(x,f,true)+yAt(x,f,false))/2,Z(le+f*(te-le))];};
+   /* 뒷전 판 2개: 안쪽(플랩 역할)·바깥쪽(기울기 역할), 사이에 틈 */
+   for(const[a,b,kind]of[[X0+.006,XM-.006,'in'],[XM+.006,X1-.006,'out']]){const m=(a+b)/2,g=fixOut(part([a,m,b],x=>FC(x)-.006,1,s),s*m,yE);FLAP.push({h:hinged(g,hp(a,FC(a)),hp(b,FC(b)),[s*m,yE+dyX(m),Z(WG.te(m))],[0,-1]),s,kind});}}
+ /* 항법등: 왼쪽(빨강)·오른쪽(초록) 날개 끝 */for(const s of[1,-1]){const m=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),new THREE.MeshBasicMaterial({color:s>0?0xff3b30:0x30d158}));m.position.set(s*5.3,yE+dyX(5.3),Z((WG.le(5.3)+WG.te(5.3))/2-.25));grp.add(m);}
+ WG.yE=yE;}
+const STAB=[],RUD=[];const BOOMY=HD((466-59)*SC);
+/* 꼬리 붐: 그림처럼 납작한 판 (안쪽선 22→34, 바깥선 53→38 px) */
+{const IN=lin([[466,47],[480,41],[496,31],[504,23],[510,22],[530,26],[560,30],[580,33.5],[587,36]]),OUT=lin([[466,54],[496,53],[520,52],[560,46],[580,40],[587,37]]);
+ const y0=BOOMY;for(const s of[1,-1]){const BS=[],bz=[];for(let x=466;x<=587;x+=3){const f=Math.max(0,(x-496)/91),xi=IN(x)*SC,xo=OUT(x)*SC,yt=y0-.05*f,th=.34*(1-f)+.05;BS.push([[xi,yt],[xi+(xo-xi)*.5,yt+.015],[xo,yt-.05],[xo,yt-th*.6],[xi+.05,yt-th],[xi,yt]].map(p=>[s*p[0],p[1]]));bz.push(Z((x-59)*SC));}
+  add(crease(BS,bz,false));const L=BS[BS.length-1];add(polyG(L,bz[bz.length-1]));}
+ /* 수평꼬리: 통째로 움직이는 스태빌레이터 */
+ for(const s of[1,-1]){const yh=y0-.1;const map=(sp,d,o)=>[s*sp,yh-.035*Math.max(0,(sp-1.08)/2.57)+o,Z(d)];
+  const g=fixOut(planSurf([1.45,12.55],[1.08,15.38],[3.65,13.94],[3.65,14.74],.12,.04,[0,.2,.4,.6,.8,1].map(u=>({u,f0:0,f1:1})),map,true),s*2.4,yh);
+  STAB.push({h:hinged(g,[s*1.1,yh,Z(13.8)],[s*3.6,yh-.03,Z(13.8)],[s*2.4,yh,Z(15.)],[0,-1]),s});}}
+/* 수직꼬리 (20° 바깥으로) + 방향타 */for(const s of[1,-1]){const ca=20*Math.PI/180,x0=s*1.32,y0=BOOMY-.04,H=2.1,dir=[s*Math.sin(ca),Math.cos(ca)],n=[Math.cos(ca)*s,-Math.sin(ca)];
+  const map=(sp,d,o)=>[x0+dir[0]*sp+n[0]*o,y0+dir[1]*sp+n[1]*o,Z(d)];const rLE=[0,11.95],rTE=[0,13.6],tLE=[H,13.12],tTE=[H,14.52],RC=.7;
+  add(fixOut(planSurf(rLE,rTE,tLE,tTE,.11,.05,[{u:0,f0:0,f1:1},{u:.07,f0:0,f1:1},{u:.075,f0:0,f1:RC},{u:.5,f0:0,f1:RC},{u:.9,f0:0,f1:RC},{u:.905,f0:0,f1:1},{u:1,f0:0,f1:1}],map,true),x0+dir[0]*1,y0+dir[1]*1));
+  const g=fixOut(planSurf(rLE,rTE,tLE,tTE,.11,.05,[{u:.08,f0:RC+.008,f1:1},{u:.5,f0:RC+.008,f1:1},{u:.895,f0:RC+.008,f1:1}],map,true),x0+dir[0]*1,y0+dir[1]*1);
+  const hp=u=>{const le=rLE[1]+(tLE[1]-rLE[1])*u,te=rTE[1]+(tTE[1]-rTE[1])*u;return map(H*u,le+(RC+.01)*(te-le),0);};
+  RUD.push({h:hinged(g,hp(.08),hp(.895),map(H*.5,13.9+.15,0),[-1,0]),s});}
+/* 배기 노즐: 몸통 끝과 같은 굵기의 원통이 살짝 좁아지며, 끝은 톱니(세레이션) */
+{const yc=YN,z0=DEND,N=14,L1=.5,L2=.2,r0=RN,r1=.6,P=[],Nn=[],C=[];const col=(c)=>new THREE.Color(c);
+ const push=(a,r,dz,cc)=>{P.push(Math.cos(a)*r,yc+Math.sin(a)*r,Z(z0+dz));Nn.push(Math.cos(a),Math.sin(a)*1,.08);C.push(cc.r,cc.g,cc.b);};
+ const g1=col(0x6a6c70),g2=col(0x7d6a55),g3=col(0x8a7358);
+ for(let i=0;i<N*2;i++){const a=i/(N*2)*Math.PI*2,b=(i+1)/(N*2)*Math.PI*2;
+  /* 몸통 쪽 원통 */push(a,r0,0,g1);push(b,r0,0,g1);push(b,r1+.03,L1,g2);push(a,r0,0,g1);push(b,r1+.03,L1,g2);push(a,r1+.03,L1,g2);}
+ for(let i=0;i<N;i++){const a=i/N*Math.PI*2,m=(i+.5)/N*Math.PI*2,b=(i+1)/N*Math.PI*2;/* 톱니: 원통 면 위의 삼각형 */push(a,r1+.03,L1,g2);push(b,r1+.03,L1,g2);push(m,r1-.03,L1+L2,g3);}
+ for(const A of[P,Nn,C])for(let i=0;i<A.length;i+=9)for(let j=0;j<3;j++){const t=A[i+3+j];A[i+3+j]=A[i+6+j];A[i+6+j]=t;}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
+ grp.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,metalness:.3,roughness:.5,side:THREE.FrontSide})));
+ const inn=new THREE.Mesh(new THREE.CylinderGeometry(.55,.58,L1+.1,28,1,true),new THREE.MeshStandardMaterial({color:0x221d19,side:THREE.BackSide,roughness:.9}));inn.rotation.x=Math.PI/2;inn.position.set(0,yc,Z(z0+(L1+.1)/2));grp.add(inn);
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(.58,28),new THREE.MeshBasicMaterial({color:0x0d0b0a}));disc.position.set(0,yc,Z(z0+.03));disc.rotation.y=Math.PI;grp.add(disc);
+ const cone=new THREE.Mesh(new THREE.ConeGeometry(.16,.32,18),new THREE.MeshStandardMaterial({color:0x2e2a26,roughness:.7}));cone.rotation.x=-Math.PI/2;cone.position.set(0,yc,Z(z0+.2));grp.add(cone);}
+/* 흡입구 덮개: 입구 테두리(바깥 모서리가 앞으로 나오고 아래는 뒤로 기운 모양)에서 시작해 뒤쪽 몸통과 매끈하게 합쳐짐 */
+{const dm=new THREE.MeshBasicMaterial({color:0x0b0c0e,side:THREE.DoubleSide}),lm=new THREE.MeshStandardMaterial({color:0x9aa0a8,roughness:.45});
+ const ref=sect(4.9,true),yT=ref[4][1],yB=ref[7][1],KS=[2,3,4,5,6,7],DL={};for(const k of KS){const u=k<4?0:Math.min(1,Math.max(0,(yT-ref[k][1])/Math.max(.05,yT-yB)));DL[k]=4.02+.62*u+LAT[k];}
+ const NJ=16,ring=j=>KS.map(k=>{const d=DL[k]+(DF+.02-DL[k])*Math.pow(j/NJ,1.3);const p=sect(d,true)[k];return[p[0],p[1],d];});
+ const S2=[],Z2=[];/* 점마다 시작 위치가 달라서 직접 사각형 */
+ for(const s of[1,-1]){const P=[],I=[];const rings=[];for(let j=0;j<=NJ;j++)rings.push(ring(j));
+  for(const r of rings)for(const p of r)P.push(s*p[0],p[1],Z(p[2]));const n=KS.length;
+  for(let j=0;j<NJ;j++)for(let i=0;i<n-1;i++){const a=j*n+i,b=a+1,c=a+n+1,e=a+n;s>0?I.push(a,b,c,a,c,e):I.push(a,c,b,a,e,c);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();add(g);
+  /* 입구 안쪽 덕트: 실기처럼 기체색 내벽이 안쪽(동체 쪽)으로 휘어 들어가며 엔진은 안 보임. 깊을수록 어두워짐 */
+  const out=rings[0],inn=KS.map(k=>{const p=sect(DL[k],false)[k];return[p[0],p[1],DL[k]];});
+  const loop=[...out,...inn.slice(1,-1).reverse()].map(p=>[p[0],p[1],p[2]+.005]);const m=loop.length;let cx=0,cy=0;for(const p of loop){cx+=p[0];cy+=p[1];}cx/=m;cy/=m;
+  const ND=10,DP=1.5,DP_=[],DC=[],DI=[];
+  for(let j=0;j<=ND;j++){const u=j/ND,sh=1-.5*u,ox=-.32*u*u,dy=-.05*u,c=.34*Math.pow(1-u,2.2)+.03;
+   for(const p of loop){DP_.push(s*(cx+ox+(p[0]-cx)*sh),cy+dy+(p[1]-cy)*sh,Z(p[2]+DP*u));DC.push(c*.95,c*.97,c);}}
+  for(let j=0;j<ND;j++)for(let i=0;i<m;i++){const a=j*m+i,b=j*m+(i+1)%m,c=a+m,e=b+m;DI.push(a,b,e,a,e,c);}
+  const cb=DP_.length/3;let ex=0,ey=0,ez=0;for(let i=0;i<m;i++){ex+=DP_[(ND*m+i)*3];ey+=DP_[(ND*m+i)*3+1];ez+=DP_[(ND*m+i)*3+2];}DP_.push(ex/m,ey/m,ez/m);DC.push(.03,.03,.035);for(let i=0;i<m;i++)DI.push(cb,ND*m+i,ND*m+(i+1)%m);
+  const gd=new THREE.BufferGeometry();gd.setAttribute('position',new THREE.Float32BufferAttribute(DP_,3));gd.setAttribute('color',new THREE.Float32BufferAttribute(DC,3));gd.setIndex(DI);gd.computeVertexNormals();
+  grp.add(new THREE.Mesh(gd,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})));
+  /* 테두리 */for(let i=1;i<n-1+1;i++){const p=out[i-1],q=out[i];if(i==1)continue;const a=new THREE.Vector3(s*p[0],p[1],Z(p[2])),b=new THREE.Vector3(s*q[0],q[1],Z(q[2]));const L=a.distanceTo(b);if(L<.01)continue;const m=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,L,6),lm);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());grp.add(m);}
+  {const p=out[n-1],q=inn[n-1],a=new THREE.Vector3(s*p[0],p[1],Z(p[2])),b=new THREE.Vector3(s*q[0],q[1],Z(q[2]));const L=a.distanceTo(b);if(L>.01){const m=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,L,6),lm);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());grp.add(m);}}}}
+/* 캐노피: 사진처럼 연한 금빛 투명 유리 + 짙은 테두리 + 안쪽 좌석·조종사 */{const R=[],base=[];for(let d=1.85;d<=4.12;d+=.06){const w=Math.max(.02,cT(topX(d))*SC*1.02),b0=Tb(d)-.05,top=Tb(d)+.04+.4*CB(d),r=[];for(let i=0;i<=12;i++){const a=i/12*Math.PI;r.push([Math.cos(a)*w,b0+(top-b0)*Math.sin(a),Z(d)]);}R.push(r);base.push([w,b0,Z(d)]);}
+  const g=loft(R,false);const gm=new THREE.MeshPhysicalMaterial({color:0x0b0d10,metalness:.3,roughness:.04,transparent:true,opacity:.88,clearcoat:1,side:THREE.DoubleSide,depthWrite:false});const cm=new THREE.Mesh(g,gm);cm.renderOrder=2;cm.userData={t:'canopy'};grp.add(cm);
+  const fr=new THREE.MeshStandardMaterial({color:0x3c4045,roughness:.55});
+  for(const s of[1,-1]){for(let i=0;i<base.length-1;i++){const a=new THREE.Vector3(s*base[i][0],base[i][1],base[i][2]),b=new THREE.Vector3(s*base[i+1][0],base[i+1][1],base[i+1][2]),m=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,a.distanceTo(b)+.01,6),fr);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());grp.add(m);}}
+  const bw=cT(topX(3.55))*SC*1.02,bow=new THREE.Mesh(new THREE.TorusGeometry(bw,.028,6,24,Math.PI),fr);bow.position.set(0,Tb(3.55)-.05,Z(3.55));bow.scale.y=(Tb(3.55)+.04+.4*CB(3.55)-(Tb(3.55)-.05))/bw;grp.add(bow);
+  const dk=new THREE.MeshStandardMaterial({color:0x26292d,roughness:.8});
+  const tub=new THREE.Mesh(new THREE.BoxGeometry(.6,.06,1.9),dk);tub.position.set(0,Tb(3)-.12,Z(3.0));grp.add(tub);
+  const seat=new THREE.Mesh(new THREE.BoxGeometry(.42,.7,.18),dk);seat.position.set(0,Tb(3.3)+.12,Z(3.38));seat.rotation.x=-.25;grp.add(seat);
+  const pan=new THREE.Mesh(new THREE.BoxGeometry(.55,.16,.3),dk);pan.position.set(0,Tb(2.3)+.02,Z(2.3));pan.rotation.x=.5;grp.add(pan);
+  const hel=new THREE.Mesh(new THREE.SphereGeometry(.14,16,12),new THREE.MeshStandardMaterial({color:0x34383d,roughness:.4}));hel.position.set(0,Tb(3.2)+.36,Z(3.2));hel.userData={t:'pilot'};grp.add(hel);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.38,.4,.26),new THREE.MeshStandardMaterial({color:0x4a5040,roughness:.9}));body.position.set(0,Tb(3.25)+.08,Z(3.25));body.userData={t:'pilot'};grp.add(body);}
+/* 분산 개구 센서(DAS) 창: 기수 양옆·위·아래의 작은 검은 다면 창 */{const wm=new THREE.MeshStandardMaterial({color:0x1d1c19,metalness:.6,roughness:.2});
+  const put=(x,y,z,nx,ny)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.02,6),wm);m.position.set(x,y,z);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(nx,ny,0).normalize());grp.add(m);};
+  {const s0=sect(1.75);for(const s of[1,-1])put(s*(s0[4][0]*.9+.01),s0[4][1]+.03,Z(1.75),s*.7,.7);}
+  {const s1=sect(4.45);put(0,s1[0][1]+.005,Z(4.45),0,1);}
+  {const s2=sect(2.6);for(const s of[1,-1])put(s*(s2[7][0]+.02),s2[7][1]-.01,Z(2.6),s*.5,-.85);}}
+/* EOTS 표적 창 (기수 아래 다면체 유리) */{const e=new THREE.Mesh(new THREE.CylinderGeometry(.09,.15,.09,7),new THREE.MeshStandardMaterial({color:0x6b5a32,metalness:.8,roughness:.15,flatShading:true}));e.position.set(0,Bt(1.55)-.02,Z(1.55));grp.add(e);}
+/* 착륙장치: 앞바퀴(앞으로 접힘), 주바퀴 2개(앞·안쪽으로 접힘), 바퀴 문 */
+const GY=-2.36,GEAR=[],DOORS=[];
+{const sm=new THREE.MeshStandardMaterial({color:0xc4c8cc,metalness:.5,roughness:.35}),tm=new THREE.MeshStandardMaterial({color:0x17181a,roughness:.85}),hm=new THREE.MeshStandardMaterial({color:0x9aa0a6,metalness:.4,roughness:.4});
+ const leg=(px,py,pz,wx,wz,wr,ww,twin)=>{const pv=new THREE.Object3D();pv.position.set(px,py,pz);grp.add(pv);const wy=GY+wr,L=py-wy;
+   const st=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,L,10),sm);st.position.set((wx-px)/2,-L/2,(wz-pz)/2);st.rotation.z=Math.atan2(wx-px,L);st.rotation.x=-Math.atan2(wz-pz,L);pv.add(st);
+   const oleo=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,L*.4,10),sm);oleo.position.set((wx-px)*.2,-L*.18,(wz-pz)*.2);oleo.rotation.copy(st.rotation);pv.add(oleo);
+   const br=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,L*.75,6),sm);br.position.set((wx-px)*.3,-L*.33,(wz-pz)*.3+(pz>Z(6)?-.25:.25));br.rotation.x=(pz>Z(6)?.6:-.6);pv.add(br);
+   for(const o of twin?[-1,1]:[0]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(wr,wr,ww,22),tm);wh.rotation.z=Math.PI/2;wh.position.set(wx-px+o*(ww*.55),-L,wz-pz);pv.add(wh);
+     const hub=new THREE.Mesh(new THREE.CylinderGeometry(wr*.55,wr*.55,ww+.02,16),hm);hub.rotation.z=Math.PI/2;hub.position.copy(wh.position);pv.add(hub);}
+   const ax=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,ww*1.2,8),sm);ax.rotation.z=Math.PI/2;ax.position.set(wx-px,-L,wz-pz);pv.add(ax);pv.userData.v=new THREE.Vector3(wx-px,-L,wz-pz);return pv;};
+ const qUp=(pv,tx,ty,tz)=>{const v=pv.userData.v.clone().normalize(),t=new THREE.Vector3(tx-pv.position.x,ty-pv.position.y,tz-pv.position.z).normalize();return new THREE.Quaternion().setFromUnitVectors(v,t);};
+ /* 앞바퀴 */{const d=3.35,py=Bt(d)+.36;const pv=leg(0,py,Z(d),0,Z(d-.12),.27,.19,false);GEAR.push({pv,qu:qUp(pv,0,py+.25,Z(d-1.6))});}
+ /* 주바퀴 */for(const s of[1,-1]){const d=9.45,px=s*1.1,py=Bt(d)+.46;const pv=leg(px,py,Z(d),s*1.55,Z(d+.05),.37,.28,false);GEAR.push({pv,qu:qUp(pv,s*.72,py,Z(d-1.4))});}
+ /* 바퀴 문 */const door=(x0,x1,d0,d1,hingeX,openDir)=>{const w=Math.abs(x1-x0),len=d1-d0,yb=(Bt(d0)+Bt(d1))/2+.004;const g=new THREE.BoxGeometry(w,.02,len);g.translate((x0+x1)/2-hingeX,0,0);const me=new THREE.Mesh(g,matPlain);const tilt=new THREE.Object3D();tilt.position.set(hingeX,yb,Z((d0+d1)/2));tilt.rotation.x=-Math.atan2(Bt(d1)-Bt(d0),len);const pv=new THREE.Object3D();tilt.add(pv);pv.add(me);grp.add(tilt);DOORS.push({pv,open:openDir});};
+ door(.005,.2,2.0,3.45,.2,1.45);door(-.2,-.005,2.0,3.45,-.2,-1.45);
+ door(.86,1.42,7.6,9.7,1.42,1.5);door(-1.42,-.86,7.6,9.7,-1.42,-1.5);}
+/* 표면 디테일: 사진의 실제 F-35B 도장 — 이음선을 덮는 계단형 톱니 테이프(살짝 어두운 띠)와 패널 배치 */
+{const g=v=>`rgb(${v},${v},${v})`,mT=(d,x)=>[d*PXM,(x+6)*PXM],mS=(d,y)=>[d*PXM,(2.9-y)*PXM];
+ const T_=cvT.getContext('2d'),B_=cvB.getContext('2d'),S_=cvS.getContext('2d');const LN=100,TAPE=106,PAN=118,LT=150;
+ const path=(c,m,pts,close)=>{c.beginPath();pts.forEach((p,i)=>{const q=m(p[0],p[1]);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);});if(close)c.closePath();};
+ const line=(c,m,pts,w,v,close)=>{path(c,m,pts,close);c.strokeStyle=g(v);c.lineWidth=w;c.lineJoin='miter';c.stroke();};
+ const fill=(c,m,pts,v)=>{path(c,m,pts,true);c.fillStyle=g(v);c.fill();};
+ /* 계단형 테이프: 폭 w(m)의 띠 + 양쪽 가장자리에 사각 톱니(높이 a, 간격 p) */
+ const tape=(c,m,pts,w=.07,a=.035,p=.11,v=TAPE)=>{for(let i=0;i<pts.length-1;i++){const[a0,a1]=pts[i],[b0,b1]=pts[i+1],L=Math.hypot(b0-a0,b1-a1);if(L<1e-4)continue;const ux=(b0-a0)/L,uy=(b1-a1)/L,nx=-uy,ny=ux,h=w/2;
+   fill(c,m,[[a0+nx*h-ux*h,a1+ny*h-uy*h],[b0+nx*h+ux*h,b1+ny*h+uy*h],[b0-nx*h+ux*h,b1-ny*h+uy*h],[a0-nx*h-ux*h,a1-ny*h-uy*h]],v);
+   const n=Math.floor(L/p);for(let k=0;k<n;k++){const t0=(k+.25)*p,t1=t0+p*.5,sd=k%2?1:-1,o0=h*sd,o1=(h+a)*sd;
+     fill(c,m,[[a0+ux*t0+nx*o0,a1+uy*t0+ny*o0],[a0+ux*t1+nx*o0,a1+uy*t1+ny*o0],[a0+ux*t1+nx*o1,a1+uy*t1+ny*o1],[a0+ux*t0+nx*o1,a1+uy*t0+ny*o1]],v);}}};
+ const rectT=(c,m,d0,d1,x0,x1,o)=>tape(c,m,[[d0,x0],[d1,x0],[d1,x1],[d0,x1],[d0,x0]],o&&o.w,o&&o.a,o&&o.p,o&&o.v);
+ const txt=(c,m,s,d,x,rot,sz)=>{const q=m(d,x);c.save();c.translate(q[0],q[1]);c.rotate(rot);c.fillStyle=g(LT+30);c.font=`600 ${sz*PXM}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(s,0,0);c.restore();};
+ /* 등줄기 중앙 띠 */tape(T_,mT,[[4.25,0],[12.4,0]],.08,.03,.12);
+ for(const s of[1,-1]){
+  /* 레이돔 이음선 */tape(T_,mT,[[1.48,0],[1.6,s*BW(1.6)*.98]],.06,.03,.1);
+  /* 캐노피 둘레 계단 테이프 */{const pts=[];for(let d=1.82;d<=4.2;d+=.08)pts.push([d,s*(cT(topX(Math.min(d,4.12)))*SC*1.02+.06)]);tape(T_,mT,pts,.07,.03,.1);tape(T_,mT,[[4.2,s*pts[pts.length-1][1]*s],[4.25,0]],.07,.03,.1);}
+  /* 리프트팬 문(F-35B) + NO STEP */rectT(T_,mT,4.3,6.05,0,s*.52);
+  /* 보조 흡입구 문 2장 + 경고 문구 */rectT(T_,mT,6.15,6.95,s*.12,s*.5);
+  txt(T_,mT,'DANGER-JET INTAKE',6.55,s*.31,s>0?Math.PI/2:-Math.PI/2,.06);
+  /* 등 위 사다리형 패널(사진처럼 계단 테이프로 둘러싼 사각 패널 줄) */
+  {const ys=[7.05,8.0,8.95,9.9,10.85,11.8,12.45];for(const d of ys){const m=MW(topX(d))*SC;tape(T_,mT,[[d,s*.1],[d,s*(m+.02)]],.07,.03,.1);}
+   const lon=x=>{const pts=[];for(let d=7.05;d<=12.45;d+=.2)pts.push([d,s*x(d)]);return pts;};
+   tape(T_,mT,lon(d=>.1),.07,.03,.1);tape(T_,mT,lon(d=>(MW(topX(d))*SC+.12)/2),.07,.03,.1);tape(T_,mT,lon(d=>MW(topX(d))*SC+.02),.07,.03,.1);}
+  /* 흡입구 위 비스듬한 계단 줄무늬(사진의 대각 띠) */for(let d0=4.75;d0<=7.3;d0+=.42){const a=sect(d0,true),b=sect(d0+.9,true);tape(T_,mT,[[d0,s*(a[3][0]+.02)],[d0+.9,s*(b[5][0]-.05)]],.06,.03,.1);}
+  /* 흡입구 덮개와 등의 경계 */{const pts=[];for(let d=4.3;d<=7.1;d+=.2){const sc=sect(d,true);pts.push([d,s*(sc[3][0]+.02)]);}tape(T_,mT,pts,.06,.03,.1);}
+  /* 꼬리 쪽: 수직꼬리 뿌리 둘레 */tape(T_,mT,[[11.7,s*.95],[14.6,s*1.05],[14.6,s*1.7],[11.7,s*1.7],[11.7,s*.95]],.06,.03,.1);
+  /* 날개: 앞전선·뒷전 판선, 사진의 어두운 패치, 국적표지 */
+  {const{FC,X0,X1}=WG,P=(x,f)=>[WG.le(x)+f*(WG.te(x)-WG.le(x)),s*x];
+   line(T_,mT,[P(2.0,.1),P(5.1,.1)],1.5,LN+10);line(T_,mT,[P(X0,FC(X0)),P(X1,FC(X1))],1.2,LN+12);line(T_,mT,[P(WG.XM,FC(WG.XM)),P(WG.XM,1)],1.2,LN+12);line(T_,mT,[P(5.0,0),P(5.0,1)],1.5,LN+10);
+   for(const[x,f,w,h]of[[2.7,.5,.5,.38],[3.2,.62,.3,.24]]){const c=P(x,f);fill(T_,mT,[[c[0]-w/2,c[1]-h/2],[c[0]+w/2,c[1]-h/2],[c[0]+w/2,c[1]+h/2],[c[0]-w/2,c[1]+h/2]],PAN-6);}
+   for(const[x,f,w,h]of[[2.3,.32,.3,.2],[3.8,.32,.24,.16],[4.4,.55,.2,.14]]){const c=P(x,f);line(T_,mT,[[c[0]-w/2,c[1]-h/2],[c[0]+w/2,c[1]-h/2],[c[0]+w/2,c[1]+h/2],[c[0]-w/2,c[1]+h/2]],1.5,LN+14,true);}
+   if(s>0){const c=P(4.1,.42),q=mT(c[0],c[1]);T_.beginPath();T_.arc(q[0],q[1],.34*PXM,0,7);T_.fillStyle=g(LT+40);T_.fill();T_.beginPath();T_.arc(q[0],q[1],.19*PXM,0,7);T_.fillStyle=g(PAN);T_.fill();}
+   /* 아랫면 */{const c=P(2.9,.55);rectT(B_,mT,c[0]-.35,c[0]+.35,c[1]-.22,c[1]+.22);line(B_,mT,[P(X0,FC(X0)),P(X1,FC(X1))],1.2,LN+12);if(s<0){const r=P(4.1,.42),q=mT(r[0],r[1]);B_.beginPath();B_.arc(q[0],q[1],.34*PXM,0,7);B_.fillStyle=g(LT+40);B_.fill();B_.beginPath();B_.arc(q[0],q[1],.19*PXM,0,7);B_.fillStyle=g(PAN);B_.fill();}}}
+  /* 수평꼬리 앞전선, 붐 가장자리 */line(T_,mT,[[12.55+.18,s*1.45],[13.94+.1,s*3.65]],1.5,LN+12);
+  /* 아랫면: 무장창·바퀴 문 */rectT(B_,mT,5.6,9.6,s*.12,s*.72);tape(B_,mT,[[5.6,s*.42],[9.6,s*.42]],.05,.02,.1);rectT(B_,mT,7.6,9.7,s*.86,s*1.42);}
+ rectT(B_,mT,2.0,3.45,-.2,.2);tape(B_,mT,[[3.6,0],[12.6,0]],.06,.025,.12);
+ /* 옆면: 흡입구 덮개 패널, 아래 동체 패널, 수직꼬리 앞전 */
+ {const y0=sect(6)[5][1];tape(S_,mS,[[5.3,y0-.05],[5.3,y0-.6],[7.4,y0-.6],[7.4,y0-.05]],.06,.03,.1);
+  for(const[d0,d1]of[[7.7,9.1],[9.3,10.8]])tape(S_,mS,[[d0,y0-.15],[d1,y0-.15],[d1,y0-.55],[d0,y0-.55],[d0,y0-.15]],.05,.025,.1);
+  tape(S_,mS,[[1.55,sect(1.55)[0][1]],[1.62,sect(1.62)[9][1]]],.06,.03,.1);
+  const yb=BOOMY;line(S_,mS,[[11.95+.25,yb+.1],[13.12+.12,yb+2.0]],1.5,LN+12);}
+ {const x=ATL.getContext('2d');x.drawImage(cvT,0,0);x.drawImage(cvB,0,1536);x.drawImage(cvS,0,3072);ATX.needsUpdate=true;}}
+ const DEND_=(504-59)*SC;
+ FLAP.forEach(f=>f.h.pv.userData={t:'flap',s:f.s,kind:f.kind,ax:f.h.ax.toArray()});STAB.forEach(f=>f.h.pv.userData={t:'stab',s:f.s,ax:f.h.ax.toArray()});RUD.forEach(f=>f.h.pv.userData={t:'rud',s:f.s,ax:f.h.ax.toArray()});
+ GEAR.forEach(g=>g.pv.userData={t:'gear',qu:g.qu.toArray()});DOORS.forEach(d=>d.pv.userData={t:'door',open:d.open});
+ return{grp,YN,noz:L0-(DEND_+.62),eyeY:Tb(3.2)+.34,eyeZ:L0-3.25,L0,GY};}
+
+var F35B_TPL=null;
+function f35bInstance(){if(!F35B_TPL){F35B_TPL=F35B_BUILD(F35B_PROF);}
+  const T=F35B_TPL,root=new THREE.Group(),g=T.grp.clone(true);
+  /* 게임 좌표: 기수 z=+5, 바퀴 바닥 = -1.6 */g.position.set(0,-1.6-T.GY,5-T.L0);root.add(g);
+  const P={root,flap:[],stab:[],rud:[],gear:[],door:[],cab:[],ctl:{p:0,r:0,y:0},gearT:1,
+    noz:[0,T.YN+g.position.y,T.noz+g.position.z],eye:[0,T.eyeY+g.position.y,T.eyeZ+g.position.z]};
+  g.traverse(o=>{const u=o.userData;if(!u||!u.t)return;if(u.t==='canopy'||u.t==='pilot'){P.cab.push(o);return;}if(u.t==='gear'){P.gear.push({o,qu:new THREE.Quaternion().fromArray(u.qu)});return;}if(u.t==='door'){P.door.push({o,open:u.open});return;}
+    const h={o,s:u.s,kind:u.kind,ax:new THREE.Vector3().fromArray(u.ax)};P[u.t].push(h);});
+  return P;}
+var _fq=new THREE.Quaternion(),_fid=new THREE.Quaternion();
+/* 조종면·바퀴: 입력을 부드럽게 따라가며 움직임. 입력: p(기수 올림+), r(오른쪽 기울기+), y(오른쪽 방향+) */
+function f35bAnim(F,inp,gearDown,dt){const C=F.ctl,k=Math.min(1,dt*6);C.p+=(inp.p-C.p)*k;C.r+=(inp.r-C.r)*k;C.y+=(inp.y-C.y)*k;
+  const D=Math.PI/180,P=C.p,Ro=C.r,Y=C.y;
+  for(const h of F.stab)h.o.quaternion.setFromAxisAngle(h.ax,(-P*20+Ro*(h.s>0?8:-8))*D);
+  for(const h of F.flap)h.o.quaternion.setFromAxisAngle(h.ax,(h.kind==='in'?Ro*(h.s>0?8:-8)-P*10:Ro*(h.s>0?20:-20)-P*3)*D);
+  for(const h of F.rud)h.o.quaternion.setFromAxisAngle(h.ax,Y*25*D);
+  F.gearT=Math.max(0,Math.min(1,F.gearT+(gearDown?1:-1)*dt/3.2));const e=x=>x<0?0:x>1?1:x*x*(3-2*x),gk=e((F.gearT-.25)/.75),dk=gearDown?e(F.gearT/.25):(F.gearT>.25?1:e(F.gearT/.25));
+  for(const g of F.gear)g.o.quaternion.copy(g.qu).slerp(_fid,gk);
+  for(const d of F.door)d.o.rotation.z=d.open*dk;}
 
 requestAnimationFrame(frame);
 })();
