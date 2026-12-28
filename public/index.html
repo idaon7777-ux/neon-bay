@@ -8801,7 +8801,7 @@ function stepJet(a,dt,I){const sp=a.spec,H=sp.H;a._sdt=dt;a.ctlIn={p:I.pitch||0,
   if(overSea(a.x,a.z,a.y)&&a.y<H+1.5){airCrash(a);return;}
   if(a.y<=gy){const vyA=(a.y-a.lastY)/Math.max(dt,.001);if(!a.onGround){airTouch(a,vyA);if(a.dead)return;}a.onGround=true;a.y=gy;if(a.pitch<0)a.pitch*=.2;}
   else if(a.y>gy+.4)a.onGround=false;
-  const agl=a.y-gy;const g1=agl<60||a.onGround?1:0;if(g1!==a.gear){a.gear=g1;if(a.parts.gear)a.parts.gear.visible=!!g1;AU.gear(a);}
+  const agl=a.y-gy;const g1=agl<(a.gear?22:18)||a.onGround?1:0;if(g1!==a.gear){a.gear=g1;if(a.parts.gear)a.parts.gear.visible=!!g1;AU.gear(a);}
   if(a.y>4200){a.y=4200;a.pitch=Math.min(a.pitch,0);}
   if(a.x<-60000||a.x>60000||a.z<-60000||a.z>60000){a.x=clamp(a.x,-60000,60000);a.z=clamp(a.z,-60000,60000);}
   a.lastY=a.y;airPose(a);}
