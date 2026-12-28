@@ -1776,7 +1776,7 @@ var FENCE_K=.28;
 function carValue(c){return Math.round(c.spec.val*(.75+((c.col.charCodeAt(2)||0)%10)/20));}
 function shopItems(){
   if(SVC[shopType])return SVC[shopType].items.map((x,i)=>({k:'v'+i,n:x.n,p:x.p}));
-  if(shopType==='gun')return[...['pistol','revolver','mpist','smg','shotgun','rifle','carbine','sniper','lmg','minigun','rpg','grenade','smokeg','flashg'].map(k=>({k,n:GUN[k].name,p:GUN[k].price})),{k:'armor',n:'방탄복',p:ARMOR_PRICE},{k:'cloner',n:'디지털 키 복제기',p:2500},{k:'it_vest',n:'방탄조끼 (가방 보관)',p:ARMOR_PRICE},{k:'it_repairkit',n:'차량 수리 키트',p:350},{k:'it_fuel',n:'휴대용 연료통',p:120}];
+  if(shopType==='gun')return[...['pistol','revolver','mpist','smg','shotgun','rifle','carbine','sniper','lmg','minigun','rpg','jav','grenade','smokeg','flashg'].map(k=>({k,n:GUN[k].name,p:GUN[k].price})),{k:'armor',n:'방탄복',p:ARMOR_PRICE},{k:'cloner',n:'디지털 키 복제기',p:2500},{k:'it_vest',n:'방탄조끼 (가방 보관)',p:ARMOR_PRICE},{k:'it_repairkit',n:'차량 수리 키트',p:350},{k:'it_fuel',n:'휴대용 연료통',p:120}];
   if(shopType==='store')return STORE_ITEMS.map((it,i)=>({k:'s'+i,n:it.n,p:it.p}));
   if(shopType==='clothes')return[{k:'shirt',n:'상의',p:90},{k:'pants',n:'하의',p:80},{k:'cap',n:'모자',p:45},{k:'outfit',n:'랜덤 코디 한 벌',p:220}];
   if(shopType==='barber')return[{k:'hair',n:'염색',p:60},{k:'shave',n:'완전히 새 스타일',p:180}];
@@ -1853,6 +1853,7 @@ shopEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)ret
   renderShop();});
 
 /* ================= input ================= */
+var RPGW={rpg:1,jav:1};
 const keys={};let state='loading',view='tp',aiming=false,fireHeld=false,lookDX=0,lookDY=0,lastLook=-9,camYaw=Math.PI/2,camPitch=-.08,camDist=3.6,recoil=0,shake=0,hitMarkT=0,time=0;
 let interact=null,alt=null;
 addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true;
@@ -1963,12 +1964,12 @@ function updatePlayer(dt){
 /* ================= camera ================= */
 const camTarget=new THREE.Vector3();
 function updateCamera(dt){
-  const ADSw=aiming&&!P.car&&!P.swim&&!P.dive&&!P.pin&&state==='play'&&(!!RDW[P.cur]||P.cur==='rpg');P.adsK=clamp((P.adsK||0)+(ADSw?dt:-dt)/.22,0,1);const adsS=P.adsK*P.adsK*(3-2*P.adsK);P.adsS=adsS;
-  const ADS=ADSw&&adsS>.55||(!ADSw&&adsS>.55&&(RDW[P.cur]||P.cur==='rpg'));P.ads=ADS;const FPV=view==='fp'||ADS;const blendFP=view==='tp'&&!P.car&&adsS>0;
+  const ADSw=aiming&&!P.car&&!P.swim&&!P.dive&&!P.pin&&state==='play'&&(!!RDW[P.cur]||RPGW[P.cur]);P.adsK=clamp((P.adsK||0)+(ADSw?dt:-dt)/.22,0,1);const adsS=P.adsK*P.adsK*(3-2*P.adsK);P.adsS=adsS;
+  const ADS=ADSw&&adsS>.55||(!ADSw&&adsS>.55&&(RDW[P.cur]||RPGW[P.cur]));P.ads=ADS;const FPV=view==='fp'||ADS;const blendFP=view==='tp'&&!P.car&&adsS>0;
   {const hide=view==='tp'&&adsS>.55;if(hide!==P.adsPrev){P.adsPrev=hide;if(!P.car&&!P.inRoom)P.model.g.visible=view==='tp'&&!hide;}}
   P.shK=(P.shK||0)+((aiming?1:0)-(P.shK||0))*Math.min(1,7*dt);
   const fov0=P.car?68+Math.min(14,Math.abs(P.car.v)*.25):FPV?74:68;
-  const zoom=aiming&&!P.car?(P.cur==='sniper'?16:ADS?(P.cur==='rpg'?30:50):view==='fp'?52:48):fov0;
+  const zoom=aiming&&!P.car?(P.cur==='sniper'?16:ADS?(RPGW[P.cur]?30:50):view==='fp'?52:48):fov0;
   camera.fov+=(zoom-camera.fov)*Math.min(1,7*dt);camera.updateProjectionMatrix();
   let yaw=camYaw,pitch=camPitch;
   if(P.car){const c=P.car;
@@ -1989,8 +1990,8 @@ function updateCamera(dt){
   if(!P.dive){const gy=groundY(camera.position.x,camera.position.z,camera.position.y)+.35;if(camera.position.y<gy)camera.position.y=gy;}
   camera.lookAt(camera.position.x+d.x,camera.position.y+d.y,camera.position.z+d.z);
   recoil=Math.max(0,recoil-dt*6);
-  vm.visible=FPV&&!P.car&&!(aiming&&P.cur==='sniper')&&!(ADS&&P.cur==='rpg');vm.position.set(.2,-.21+(P.cur==='fist'?-.08:0),-.42+recoil*.06);vm.rotation.x=recoil*.12;
-  if(ADS&&P.cur!=='rpg'){const r=clamp((adsS-.55)/.45,0,1),e=1-(1-r)*(1-r);vm.position.set(.2*(1-e),-.21+.04*e-.12*(1-e)+recoil*.01,-.42+.06*e+recoil*.05);vm.rotation.x=recoil*.05;vm.rotation.z=(1-e)*.25;}else vm.rotation.z=0;if(!ADS&&adsS>0&&view!=='fp'){}else if(view==='fp'&&!P.car)vm.position.y+=Math.sin(P.ph*2)*.008;
+  vm.visible=FPV&&!P.car&&!(aiming&&P.cur==='sniper')&&!(ADS&&RPGW[P.cur]);vm.position.set(.2,-.21+(P.cur==='fist'?-.08:0),-.42+recoil*.06);vm.rotation.x=recoil*.12;
+  if(ADS&&!RPGW[P.cur]){const r=clamp((adsS-.55)/.45,0,1),e=1-(1-r)*(1-r);vm.position.set(.2*(1-e),-.21+.04*e-.12*(1-e)+recoil*.01,-.42+.06*e+recoil*.05);vm.rotation.x=recoil*.05;vm.rotation.z=(1-e)*.25;}else vm.rotation.z=0;if(!ADS&&adsS>0&&view!=='fp'){}else if(view==='fp'&&!P.car)vm.position.y+=Math.sin(P.ph*2)*.008;
   sky.position.copy(camera.position);
   const _ts=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x*32,sx=Math.round(P.x/_ts)*_ts,sz=Math.round(P.z/_ts)*_ts;sun.position.set(sx+LDIR.x*150,LDIR.y*150,sz+LDIR.z*150);sun.target.position.set(sx,0,sz);
   ground.position.x=Math.round(P.x/100)*100;ground.position.z=Math.round(P.z/100)*100;water.position.x=Math.round(P.x/100)*100;water.position.z=foam.position.z=Math.round(P.z/100)*100;
@@ -4462,7 +4463,9 @@ function geoFlashG(){const b=GB(),C=GC;b.ty(.024,.1,0,.03,0,'#2e3238',14);rep_(3
   scene.traverse(o=>{if(o.isMesh&&old.has(o.geometry))o.geometry=old.get(o.geometry);});
   for(const k of['revolver','mpist','carbine','lmg','rpg','grenade','smokeg','flashg'])if(!WEAPON_ORDER.includes(k))WEAPON_ORDER.push(k);
   Object.assign(SHOT,{revolver:[1700,.32,.62],mpist:[2500,.12,.34],carbine:[2050,.18,.46],lmg:[1750,.22,.5],rpg:[500,.6,.75],grenade:[500,.04,.12],smokeg:[500,.04,.12],flashg:[500,.04,.12]});
-  Object.assign(LONGW,{carbine:1,lmg:1,rpg:1});}
+  Object.assign(LONGW,{carbine:1,lmg:1,rpg:1});
+  GUN.jav=Object.assign({},GUN.rpg,{name:'유도 미사일 발사기',price:180000,ammoPrice:9000,ammoPack:2,homing:true,desc:'조준하고 표적에 잠깐 맞추고 있으면 락온, 쏘면 표적을 끝까지 따라가는 유도 미사일. 차량·헬기·전투기·전차에 특효.'});
+  NEW.jav=NEW.rpg;if(!WEAPON_ORDER.includes('jav'))WEAPON_ORDER.push('jav');SHOT.jav=SHOT.rpg;LONGW.jav=1;}
 
 /* ================= v17: blood ================= */
 const bloodPS=makePS(420,.11,false);
@@ -4498,7 +4501,8 @@ function fireSpecial(id){const w=GUN[id],a=P.ammo[id];
   if(a.mag<=0){if(a.res>0){if(w.rocket){reload();return;}a.res--;a.mag=1;}else{notify(`${w.name}이(가) 없어요. 총포상에서 사세요.`);tone(200,180,.08,.15);return;}}
   a.mag--;P.fireT=w.rate;camera.getWorldDirection(camDir);P.lastShot=time;
   if(w.rocket){const tip=(view==='fp'||P.ads?vmTip:muzzleT).getWorldPosition(tv1).clone();const aim=camera.position.clone().addScaledVector(camDir,160),dir=aim.sub(tip).normalize();
-    spawnProj('rocket',tip.x,tip.y,tip.z,dir.x*58,dir.y*58,dir.z*58);shake=Math.max(shake,.3);gunSnd('rpg',1,0);for(let i=0;i<14;i++)puff(tip.x-dir.x*1.2,tip.y,tip.z-dir.z*1.2,.7);crime(2,P.x,P.z,'경찰이 로켓 발사를 목격했어요!');
+    if(w.homing&&P.jl&&P.jlT>=.9&&!tgtDead(P.jl)){newMissile(tip.x,tip.y,tip.z,dir.x*48,dir.y*48,dir.z*48,P.jl,{own:true,max:230,turn:3.6,R:9,life:8,grav:0,boost:.3});notify('유도 미사일 발사 — 락온',1.2);}
+    else{spawnProj('rocket',tip.x,tip.y,tip.z,dir.x*58,dir.y*58,dir.z*58);if(w.homing)notify('락온 없이 발사 — 직진',1.2);}shake=Math.max(shake,.3);gunSnd('rpg',1,0);for(let i=0;i<14;i++)puff(tip.x-dir.x*1.2,tip.y,tip.z-dir.z*1.2,.7);crime(2,P.x,P.z,'경찰이 로켓 발사를 목격했어요!');
     if(a.mag<=0&&a.res>0)setTimeout(()=>{if(P.cur===id)reload();},250);return;}
   const sp=aiming?20:16,hx=Math.sin(P.h),hz=Math.cos(P.h);spawnProj(w.throwK,P.x+hx*.35,P.y+1.65,P.z+hz*.35,camDir.x*sp,camDir.y*sp+4.2,camDir.z*sp);P.throwT=.4;tone(420,260,.06,.1);noise(900,.06,.15);
   if(a.mag<=0&&a.res<=0){notify(`${w.name}을(를) 다 썼어요.`,1.4);setTimeout(()=>{if(P.cur===id&&P.ammo[id].mag<=0&&P.ammo[id].res<=0)equip('fist');},500);}}
@@ -5737,7 +5741,7 @@ function updateThrowArc(dt){const w=GUN[P.cur];const on=P.throwHold&&w&&w.throwK
     if(n>1&&(ny<groundY(nx,nz,ny+.5)+.06||solidAt(nx,nz,ny))){x=nx;z=nz;y=Math.max(ny,groundY(nx,nz,ny+.5)+.06);n++;pos[n*3]=x;pos[n*3+1]=y;pos[n*3+2]=z;land=true;break;}x=nx;y=ny;z=nz;}
   arcGeo.setDrawRange(0,Math.min(64,n+1));arcGeo.attributes.position.needsUpdate=true;arcLine.computeLineDistances();arcLine.visible=true;
   arcRing.visible=land;if(land){arcRing.position.set(x,y+.05,z);arcRing.scale.setScalar(GUN[P.cur].throwK==='smoke'?2.2:1);}}
-function updateV28(dt){try{updateThrowArc(dt);const ads=!!P.ads,op=clamp(((P.adsS||0)-.6)/.4,0,1);$('rdot').hidden=!(ads&&P.cur!=='rpg');$('rpgsight').hidden=!(ads&&P.cur==='rpg');$('rdot').style.opacity=op;$('rpgsight').style.opacity=op;if(ads)$('cross').style.display='none';}catch(e){if(!updateV28.e){updateV28.e=1;console.warn('v28',e);}}}
+function updateV28(dt){try{updateThrowArc(dt);const ads=!!P.ads,op=clamp(((P.adsS||0)-.6)/.4,0,1);$('rdot').hidden=!(ads&&!RPGW[P.cur]);$('rpgsight').hidden=!(ads&&RPGW[P.cur]);$('rdot').style.opacity=op;$('rpgsight').style.opacity=op;if(ads)$('cross').style.display='none';}catch(e){if(!updateV28.e){updateV28.e=1;console.warn('v28',e);}}}
 
 /* ================= v29: police respond in proportion to the crime ================= */
 P.sev=0;
@@ -5751,7 +5755,7 @@ function setSev(s){if(s>P.sev){P.sev=s;if(P.wanted>0||s>1)notify('경찰 대응:
 {const _aw2=addWanted;addWanted=function(n,why,min){const s=sevOf(why);if(n>0||min)setSev(s);else if(why)setSev(s);
   _aw2(n,why,min);const cap=sevCap(P.sev);if(P.wanted>cap)P.wanted=cap;};}
 {const _kp=killPed;killPed=function(p,fx,fz,byPlayer){if(byPlayer&&!p.dead)setSev(3);return _kp(p,fx,fz,byPlayer);};}
-function playerThreat(){return time-(P.lastShot||-99)<8&&P.cur!=='fist'||(P.cur!=='fist'&&aiming)||P.cur==='rpg';}
+function playerThreat(){return time-(P.lastShot||-99)<8&&P.cur!=='fist'||(P.cur!=='fist'&&aiming)||RPGW[P.cur];}
 function copsMayShoot(){return P.sev>=3||playerThreat()||P.wanted>=5;}
 function copsMelee(){return P.sev<3&&!playerThreat()&&P.wanted<=3;}
 function updateV29(dt){if(P.wanted===0&&P.sev){P.sev=0;}}
@@ -8894,10 +8898,10 @@ function mgShot(a){a.gunCd=.1;a.ammo--;const yw=a.turYaw,pt=a.aimPitch+R(-.008,.
   const dx=Math.sin(yy)*Math.cos(pt),dy=Math.sin(pt),dz=Math.cos(yy)*Math.cos(pt);const o={x:a.x+dx*4,y:a.y+2.1+dy*4,z:a.z+dz*4};
   const h=airRay(o.x,o.y,o.z,dx,dy,dz,520);tracer(o,{x:h.x,y:h.y,z:h.z});if(h.T)airHit(a,h.T,a.spec.gun.dmg,dx,dz,h);else if(h.ground&&Math.random()<.5)burst(h.x,h.y+.2,h.z,3,SPK,4);
   noise(2200,.05,.3);}
-function airLock(a){let dx,dy,dz;if(a.aim){dx=a.aim.x;dy=a.aim.y;dz=a.aim.z;}else{const fy=Math.sin(a.yaw),fz=Math.cos(a.yaw),pitch=a.kind==='jet'?a.pitch:-.28;dx=fy*Math.cos(pitch);dy=Math.sin(pitch);dz=fz*Math.cos(pitch);}
+function airLock(a,wide){let dx,dy,dz;if(a.aim){dx=a.aim.x;dy=a.aim.y;dz=a.aim.z;}else{const fy=Math.sin(a.yaw),fz=Math.cos(a.yaw),pitch=a.kind==='jet'?a.pitch:-.28;dx=fy*Math.cos(pitch);dy=Math.sin(pitch);dz=fz*Math.cos(pitch);}
   let best=null,bs=9;const p={x:0,y:0,z:0};for(const T of airTL()){if(tgtDead(T)||T.type==='ped')continue;if(T.type==='cop'&&!(T.o.mil||T.o.big))continue;tgtPos(T,p);
-    const vx=p.x-a.x,vy=p.y-a.y,vz=p.z-a.z,d=Math.hypot(vx,vy,vz);if(d<35||d>2000)continue;const ang=Math.acos(clamp((vx*dx+vy*dy+vz*dz)/d,-1,1));
-    if(ang>.3)continue;const sc=ang*3+d*.00015+(T.type==='car'?.15:0);if(sc<bs){bs=sc;best=T;}}
+    const vx=p.x-a.x,vy=p.y-a.y,vz=p.z-a.z,d=Math.hypot(vx,vy,vz);if(d<(wide?20:35)||d>(wide?2600:2000))continue;const ang=Math.acos(clamp((vx*dx+vy*dy+vz*dz)/d,-1,1));
+    if(ang>(wide?.7:.3))continue;const sc=ang*3+d*.00015+(T.type==='car'?.15:0);if(sc<bs){bs=sc;best=T;}}
   return best;}
 function airWeapons(a,dt){const sp=a.spec;if(a.gunCd>0)a.gunCd-=dt;if(a.misCd>0)a.misCd-=dt;if(a.flCd>0)a.flCd-=dt;
   if(a.kind==='tank'){if((fireHeld||AK.Space||AT.fire)&&a.reload<=0&&a.mis>0)tankShot(a);if((aiming||AT.mg)&&a.ammo>0&&a.gunCd<=0)mgShot(a);return;}
@@ -8907,10 +8911,10 @@ const MIS_GEO=merge([[cy(.1,.1,2.4,6,0,0,0,Math.PI/2,0,0),'#d8d8d2'],[cy(.0,.1,.
 function newMissile(x,y,z,vx,vy,vz,tg,o){o=o||{};const g=new THREE.Mesh(MIS_GEO,matAir);scene.add(g);
   const sp=Math.hypot(vx,vy,vz)||1;const m=Object.assign({g,x,y,z,dx:vx/sp,dy:vy/sp,dz:vz/sp,spd:sp,tgt:tg,age:0,life:7,max:420,turn:2.4,R:10,own:true,grav:0,boost:.35},o);AMIS.push(m);if(AMIS.length>30){const m0=AMIS.shift();scene.remove(m0.g);}return m;}
 function airMissile(){const a=P.ac;if(!a||a.kind==='tank'||a.misCd>0||a.mis<=0||a.rot<.9)return;
-  a.mis--;a.misCd=a.kind==='jet'?.8:.5;const L=a.lock&&!tgtDead(a.lock)?a.lock:null;const rx=-Math.cos(a.yaw),rz=Math.sin(a.yaw),sd=(a.mis%2?1:-1)*(a.kind==='jet'?2.2:3.1);
+  a.mis--;a.misCd=a.kind==='jet'?.8:.5;let L=a.lock&&!tgtDead(a.lock)?a.lock:null;if(!L)L=airLock(a,true);const rx=-Math.cos(a.yaw),rz=Math.sin(a.yaw),sd=(a.mis%2?1:-1)*(a.kind==='jet'?2.2:3.1);
   const d=aimDir(a,{x:0,y:0,z:1}),sp=(a.kind==='jet'?a.v:a.v*.5)+70;
   const m=newMissile(a.x+rx*sd,a.y-.5,a.z+rz*sd,d.x*sp,d.y*sp,d.z*sp,L,{own:true,max:a.kind==='jet'?320:240,turn:a.kind==='jet'?2.8:1.8,R:a.kind==='jet'?11:8.5,life:a.kind==='jet'?8:6,grav:a.kind==='jet'?0:2});
-  AU.missile(a);notify(L?'미사일 발사 — 락온':'로켓 발사',1);}
+  AU.missile(a);notify(L?'유도 미사일 발사 — 표적 추적':'유도 미사일 발사 (앞에 표적 없음)',1);}
 function airEnemyMissile(x,y,z,tg,o){const dx=tg.x-x,dy=tg.y-y,dz=tg.z-z,d=Math.hypot(dx,dy,dz)||1;
   const m=newMissile(x,y+2,z,dx/d*60+R(-10,10),Math.max(dy/d*60,40),dz/d*60+R(-10,10),tg,Object.assign({own:false,max:250,turn:1.6,R:12,life:11,boost:.9},o||{}));noise(500,.7,.5);noise(2500,.3,.3);return m;}
 function airFlare(){const a=P.ac;if(!a||a.kind==='tank'||a.flares<=0||a.flCd>0)return;a.flares--;a.flCd=.45;
@@ -9554,7 +9558,7 @@ function fpiEye(c){const G=CARGEO[c.kind]||{},rt=G.rt||1.45;const k=c.kind;
 {const _gh=gpHold;gpHold=function(){_gh();try{if(vmL&&vm.visible)vmL.visible=false;}catch(e){}};}
 {const _uc=updateCamera;updateCamera=function(dt){_uc(dt);try{
   if(P.car||P.ac||!vm.visible){vm.scale.setScalar(1);return;}
-  const heavy=P.cur==='minigun'||P.cur==='lmg'||P.cur==='rpg';
+  const heavy=P.cur==='minigun'||P.cur==='lmg'||RPGW[P.cur];
   if(P.ads){/* 총은 화면 가운데 정렬, 조준경 윗면이 조준점 바로 아래에 오도록 내림 */
     vm.position.set(0,heavy?-.3:-.27,-.5+recoil*.04);vm.rotation.z=0;vm.scale.setScalar(.8);}
   else vm.scale.setScalar(.9);
@@ -12984,7 +12988,7 @@ function vm2Build(k){VM2.g.clear();VM2.k=k;VM2.parts={};const w=GUN[k];if(!w||!w
 let vm2Tip=false;
 function vm2Update(dt){const w=GUN[P.cur],gunIn=P.cur!=='fist'&&w&&w.g&&!w.throwK&&!w.melee&&P.holsterT<=0;
   const adsOK=RD2[P.cur]&&P.ads!==undefined,adsS=P.adsS||0;
-  const on=state==='play'&&gunIn&&!P.car&&!P.ac&&!P.swim&&!P.dive&&!P.prone&&!P.arrest&&!P.pin&&!(typeof CINE!=='undefined'&&CINE.on)&&!(aiming&&P.cur==='sniper'&&adsS>.3)&&!(P.cur==='rpg')&&(view==='fp'||(RD2[P.cur]&&adsS>.55&&camera.position.distanceTo(VM2.eye.set(P.x,P.y+1.55,P.z))<1.05));
+  const on=state==='play'&&gunIn&&!P.car&&!P.ac&&!P.swim&&!P.dive&&!P.prone&&!P.arrest&&!P.pin&&!(typeof CINE!=='undefined'&&CINE.on)&&!(aiming&&P.cur==='sniper'&&adsS>.3)&&!(RPGW[P.cur])&&(view==='fp'||(RD2[P.cur]&&adsS>.55&&camera.position.distanceTo(VM2.eye.set(P.x,P.y+1.55,P.z))<1.05));
   VM2.on=on;VM2.g.visible=on;
   if(!on){if(vm2Tip){vmGun.add(vmTip);vm2Tip=false;}if(VM2.cx){VM2.cx=false;const c=$('cross');if(c)c.style.opacity='';}if(VM2.hid){VM2.hid=false;if(view==='tp'&&!P.car&&!P.ac&&!P.inRoom&&state==='play'&&!(typeof CINE!=='undefined'&&CINE.on))P.model.g.visible=true;}return;}
   if(VM2.k!==P.cur)vm2Build(P.cur);const R=VM2.parts.root;if(!R)return;
@@ -13393,7 +13397,7 @@ function rnPrep(){const N=NET.nodes,Es=NET.edges;const TP=[performance.now()];NE
     let r=0;if(n.deg>=3||(n.deg===2&&Math.abs(Es[n.ends[0].e].w-Es[n.ends[1].e].w)>.5&&false)){let mh=0;for(const q of n.ends){const E=Es[q.e];mh=Math.max(mh,E.hw+E.sw);}r=Es[n.ends[0].e].hw+1;
       for(let k=0;k<n.ends.length;k++){const p=n.ends[k],q=n.ends[(k+1)%n.ends.length];let ang=Math.atan2(q.d[1],q.d[0])-Math.atan2(p.d[1],p.d[0]);if(ang<=0)ang+=Math.PI*2;
         const A=Es[p.e],B=Es[q.e],hh=Math.max(A.hw,B.hw)+Math.min(A.sw,B.sw)*.6;const need=ang<Math.PI*.98?hh/Math.tan(ang/2):0;r=Math.max(r,need,A.hw+1.2,B.hw+1.2);}
-      r=Math.min(r,Math.max(mh*2.3,15));}
+      r=Math.min(r,Math.max(mh*1.35,13));}/* 예각이라도 교차로가 거대한 빈 아스팔트가 되지 않게 */
     else if(n.deg===1&&Es[n.ends[0].e].cls>=2){const E=Es[n.ends[0].e],R=E.hw+3.2;n.bulbR=R;r=Math.sqrt(R*R-E.hw*E.hw)-.15;}
     else if(n.deg===2&&Math.abs(Es[n.ends[0].e].w-Es[n.ends[1].e].w)>1){r=Math.max(Es[n.ends[0].e].hw,Es[n.ends[1].e].hw)+1.5;}
     n.r=r;let c0=0;for(const q of n.ends)if(Es[q.e].cls===0)c0++;n.sig=n.deg>=3&&(c0>=1||n.ends.filter(q=>Es[q.e].cls<=1).length>=2);});
@@ -13413,7 +13417,7 @@ function rnPrep(){const N=NET.nodes,Es=NET.edges;const TP=[performance.now()];NE
     for(let it=0;it<30;it++){let bad=false;
       for(let ai=0;ai<n.ends.length&&!bad;ai++){const A=Es[n.ends[ai].e],S=SM[ai];for(let s=n.r;s<=n.r+10&&!bad;s+=2){const k=Math.min(S.length-1,Math.round(s/2)),p=S[k];if(!p)break;const nx=-p.uz,nz=p.ux;
           for(const sd of[1,-1]){for(const off of[A.hw+.3,A.hw+A.sw]){const x=p.x+nx*sd*off,z=p.z+nz*sd*off;const K=n.ends.length;for(const bi of K>2?[(ai+1)%K,(ai+K-1)%K]:[(ai+1)%K]){if(bi===ai)continue;if(inCarr(bi,x,z,n.r)){bad=true;break;}}if(bad)break;}if(bad)break;}}}
-      if(!bad)break;if(n.r>=Math.min(34,minL*.48)){n.bad=1;break;}n.r+=1.5;}});
+      if(!bad)break;if(n.r>=Math.min(24,minL*.48)){n.bad=1;break;}n.r+=1.5;}});/* 인도 겹침은 그릴 때 잘라내므로 반경은 24m까지만 */
   TP.push(performance.now());
   /* 짧은 간선이면 양 끝 반경을 줄임 */
   for(const E of Es){const ra=N[E.a].r,rb=N[E.b].r;if(ra+rb>E.L*.9){const k=E.L*.9/(ra+rb||1);E.sA=ra*k;E.sB=E.L-rb*k;}else{E.sA=ra;E.sB=E.L-rb;}}
@@ -13521,17 +13525,14 @@ function rnDrawEdgeSeg(G,E,k,ch){const c=E.cum,s0=Math.max(c[k],E.sA),s1=Math.mi
   const[A,B]=rnSegPts(E,k,s0,s1),hw=E.hw,sw=E.sw,uvq=(p)=>[p[0]/8,p[2]/8];
   const P=(q,o,y)=>[q.x+q.n[0]*o,y,q.z+q.n[1]*o];
   {const a=P(A,hw,RY),b=P(B,hw,RY),cc=P(B,-hw,RY),d=P(A,-hw,RY);fq(G.R,a,b,cc,d,ASPH,[0,1,0],[uvq(a),uvq(b),uvq(cc),uvq(d)]);}
-  /* 차선 표시 */
-  const Y2=RY+.012,W='#e8e6df',YL='#e0b53a';
-  if(E.cls<=1){if(E.med){/* 중앙분리대: 연석 + 잔디 + 꽃 (다른 길 차도와 겹치는 조각은 뺌) */const m=1.25,t=RY+.17;{const L=s1-s0,nP=Math.max(1,Math.ceil(L/2));let pa=A;for(let ip=1;ip<=nP;ip++){const sb=s0+L*ip/nP,pb=ip===nP?B:(()=>{const q=rnAt(E,sb);return{x:q.x,z:q.z,n:[-q.uz,q.ux]};})();if(!rnInCarr((pa.x+pb.x)/2,(pa.z+pb.z)/2,E.id)){fq(G.P,P(pa,m,t),P(pb,m,t),P(pb,-m,t),P(pa,-m,t),'#7d9a4a',[0,1,0]);fq(G.P,P(pa,m,RY),P(pb,m,RY),P(pb,m,t),P(pa,m,t),'#bdb8ad',[pa.n[0],0,pa.n[1]]);fq(G.P,P(pb,-m,RY),P(pa,-m,RY),P(pa,-m,t),P(pb,-m,t),'#bdb8ad',[-pa.n[0],0,-pa.n[1]]);}pa=pb;}}
+  /* 차선 표시: 모든 차도에 (골목 제외) */
+  const Y2=RY+.012,W='#e8e6df';
+  if(E.cls<=1&&E.med){/* 중앙분리대: 연석 + 잔디 + 꽃 (다른 길 차도와 겹치는 조각은 뺌) */const m=1.25,t=RY+.17;{const L=s1-s0,nP=Math.max(1,Math.ceil(L/2));let pa=A;for(let ip=1;ip<=nP;ip++){const sb=s0+L*ip/nP,pb=ip===nP?B:(()=>{const q=rnAt(E,sb);return{x:q.x,z:q.z,n:[-q.uz,q.ux]};})();if(!rnInCarr((pa.x+pb.x)/2,(pa.z+pb.z)/2,E.id)){fq(G.P,P(pa,m,t),P(pb,m,t),P(pb,-m,t),P(pa,-m,t),'#7d9a4a',[0,1,0]);fq(G.P,P(pa,m,RY),P(pb,m,RY),P(pb,m,t),P(pa,m,t),'#bdb8ad',[pa.n[0],0,pa.n[1]]);fq(G.P,P(pb,-m,RY),P(pa,-m,RY),P(pa,-m,t),P(pb,-m,t),'#bdb8ad',[-pa.n[0],0,-pa.n[1]]);}pa=pb;}}
       for(let s=Math.ceil(s0/7)*7;s<s1-1.6;s+=7){{const q_=rnAt(E,s+.8);if(rnInCarr(q_.x,q_.z,E.id))continue;}const fl=['#c9506f','#d27148','#a8579a','#d39a4a'][Math.floor(s/7+E.id)%4];rnStripe(G.P,E,s,s+1.6,-.45,.45,t+.03,'#5a4636');rnStripe(G.P,E,s+.2,s+1.4,-.3,.3,t+.06,fl);}}
-    else{rnStripe(G.R,E,s0,s1,.07,.19,Y2,YL);rnStripe(G.R,E,s0,s1,-.19,-.07,Y2,YL);}
-    rnStripe(G.R,E,s0,s1,hw-.55,hw-.4,Y2,W);rnStripe(G.R,E,s0,s1,-hw+.4,-hw+.55,Y2,W);
-    if(E.lanes>1){const m=E.med?1.25:0,lw=(hw-m-.4)/E.lanes;for(let k=1;k<E.lanes;k++){const q=m+lw*k;for(let s=Math.ceil(s0/9)*9;s<s1;s+=9){const e=Math.min(s+3.5,s1);rnStripe(G.R,E,s,e,q-.07,q+.07,Y2,W);rnStripe(G.R,E,s,e,-q-.07,-q+.07,Y2,W);}}}}
-  else if(E.oneway){/* 좁은 일방통행: 가장자리선 + 진행 방향 화살표 */rnStripe(G.R,E,s0,s1,hw-.45,hw-.32,Y2,W);rnStripe(G.R,E,s0,s1,-hw+.32,-hw+.45,Y2,W);
+  for(const m of rnMarkSet(E))rnMarkStripe(G.R,E,s0,s1,m,Y2);
+  if(E.oneway&&E.cls>1){
     for(let s=Math.ceil(s0/28)*28+14;s<s1-4;s+=28){if(s<E.sA+8||s>E.sB-8)continue;const d0=E.oneway>0?s:s+4,d1=E.oneway>0?s+4:s;rnStripe(G.R,E,Math.min(d0,d1)+(E.oneway>0?0:1.4),Math.max(d0,d1)-(E.oneway>0?1.4:0),-.13,.13,Y2,W);
       const tip=rnAt(E,d1),bq=rnAt(E,E.oneway>0?d1-1.5:d1+1.5),nx=-bq.uz,nz=bq.ux;fq(G.R,[bq.x+nx*.6,Y2,bq.z+nz*.6],[tip.x,Y2,tip.z],[tip.x,Y2,tip.z],[bq.x-nx*.6,Y2,bq.z-nz*.6],W,[0,1,0]);}}
-  else if(E.cls===2&&E.w>=9.5&&E.style!=='suburb'){/* 보통 동네길: 노란 점선 중앙선 */for(let s=Math.ceil(s0/8)*8;s<s1;s+=8){const e=Math.min(s+3,s1);rnStripe(G.R,E,s,e,-.07,.07,Y2,YL);}}
   /* 인도 (양쪽) + 바깥 띠: 2m 조각으로 나눠 다른 길 차도 위에 올라가는 조각은 빼기 */
   const grass=RN_GRASS.has(E.style),top=RY+SWH;
   {const L=s1-s0,nP=Math.max(1,Math.ceil(L/2));let pa=A;
@@ -13568,6 +13569,37 @@ function palmAt(G,x,z,y0,h,sd){const n=6;for(let k=0;k<n;k++){const t0=k/n,t1=(k
 function rnEndInfo(n,q){const E=NET.edges[q.e],s=q.atA?E.sA:E.sB,p=rnAt(E,s),sg=q.atA?1:-1,d=[p.ux*sg,p.uz*sg];let nl=[-d[1],d[0]];for(let k=0;k<E.cum.length;k++)if(Math.abs(E.cum[k]-s)<.01){nl=[E.nrm[k][0]*sg,E.nrm[k][1]*sg];if(k===0||k===E.cum.length-1){const l=Math.hypot(nl[0],nl[1])||1;nl=[nl[0]/l,nl[1]/l];}break;}/* nl: 바깥 방향 d 기준 왼쪽(반시계) */return{E,s,x:p.x,z:p.z,d,nl,hw:E.hw,sw:E.sw};}
 function rnBez(p0,c,p2,n){const o=[];for(let i=0;i<=n;i++){const t=i/n,a=(1-t)*(1-t),b=2*(1-t)*t,d=t*t;o.push([p0[0]*a+c[0]*b+p2[0]*d,p0[1]*a+c[1]*b+p2[1]*d]);}return o;}
 function rnLineX(p,d,q,e){const den=d[0]*e[1]-d[1]*e[0];if(Math.abs(den)<1e-4)return null;const t=((q[0]-p[0])*e[1]-(q[1]-p[1])*e[0])/den,u=((q[0]-p[0])*d[1]-(q[1]-p[1])*d[0])/den;return{t,u,x:p[0]+d[0]*t,z:p[1]+d[1]*t};}
+
+/* 차선 규칙 (간선 좌표의 옆 위치 c, 폭 w, 색, 점선) */
+function rnMarkSet(E){const W='#e8e6df',YL='#e0b53a',hw=E.hw,o=[];if(E.alley)return o;
+  if(E.cls<=1){if(!E.med)o.push({c:.13,w:.12,col:YL,k:'cl'},{c:-.13,w:.12,col:YL,k:'cr'});o.push({c:hw-.475,w:.15,col:W,k:'el'},{c:-hw+.475,w:.15,col:W,k:'er'});
+    if(E.lanes>1){const m=E.med?1.25:0,lw=(hw-m-.4)/E.lanes;for(let k=1;k<E.lanes;k++){const q=m+lw*k;o.push({c:q,w:.14,col:W,dash:[3.5,9],k:'l'+k},{c:-q,w:.14,col:W,dash:[3.5,9],k:'r'+k});}}}
+  else if(E.oneway)o.push({c:hw-.385,w:.13,col:W,k:'el'},{c:-hw+.385,w:.13,col:W,k:'er'});
+  else if(E.cls===2){o.push({c:0,w:.14,col:YL,dash:[3,8],k:'c'});if(E.w>=9.5)o.push({c:hw-.45,w:.13,col:W,k:'el'},{c:-hw+.45,w:.13,col:W,k:'er'});}
+  else if(E.w>=6.5&&!E.estate)o.push({c:0,w:.12,col:YL,dash:[2.5,7],k:'c'});
+  return o;}
+function rnMarkStripe(B,E,s0,s1,m,y){const a=m.c-m.w/2,b=m.c+m.w/2;if(!m.dash){rnStripe(B,E,s0,s1,a,b,y,m.col);return;}const[on,per]=m.dash;
+  for(let s=Math.floor(s0/per)*per;s<s1;s+=per){const st=Math.max(s,s0),e=Math.min(s+on,s1);if(e-st>.05)rnStripe(B,E,st,e,a,b,y,m.col);}}
+/* 곡선(점 목록) 따라 띠: 점선이면 길이 기준으로 끊음 */
+function rnPolyStripe(B,pts,w,y,col,dash){let acc=0;const h=w/2;for(let i=0;i<pts.length-1;i++){const p=pts[i],q=pts[i+1],L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<1e-4)continue;
+  const nx=-(q[1]-p[1])/L*h,nz=(q[0]-p[0])/L*h;const seg=(t0,t1)=>{const A=[p[0]+(q[0]-p[0])*t0,p[1]+(q[1]-p[1])*t0],C=[p[0]+(q[0]-p[0])*t1,p[1]+(q[1]-p[1])*t1];fq(B,[A[0]+nx,y,A[1]+nz],[C[0]+nx,y,C[1]+nz],[C[0]-nx,y,C[1]-nz],[A[0]-nx,y,A[1]-nz],col,[0,1,0]);};
+  if(!dash)seg(0,1);else{const[on,per]=dash;let t=0;while(t<1){const ph=(acc+t*L)%per,rem=(ph<on?on-ph:per-ph)/L,t1=Math.min(1,t+rem);if(ph<on)seg(t,t1);t=t1+1e-6;}}acc+=L;}}
+/* 꺾이는 길(2갈래) 안쪽: 양쪽 간선의 차선을 곡선으로 이어 그림 */
+function rnNodeLanes(G,n,I,guide){if(I.length!==2)return;const[a,b]=I;let Sa=rnMarkSet(a.E),Sb=rnMarkSet(b.E);if(guide){const f=m=>m.k!=='el'&&m.k!=='er';Sa=Sa.filter(f);Sb=Sb.filter(f);}if(!Sa.length||!Sb.length)return;
+  const left=(q,c)=>{/* 간선 좌표 c → 노드 쪽으로 들어갈 때 왼쪽 거리 */const atA=Math.abs(q.s-q.E.sA)<Math.abs(q.s-q.E.sB);return atA?-c:c;};
+  const y=RY+.013;
+  for(const ma of Sa){/* 들어오는 a 기준 왼쪽 o → 나가는 b 기준으로 같은 쪽 */const o=left(a,ma.c);let best=null,bd=1e9;
+    for(const mb of Sb){const ob=-left(b,mb.c);if(mb.col!==ma.col)continue;const d=Math.abs(ob-o);if(d<bd){bd=d;best=mb;}}if(!best||bd>1.2)continue;const ob=-left(b,best.c);
+    const ta=[-a.d[0],-a.d[1]],La=[-ta[1],ta[0]],Lb=[-b.d[1],b.d[0]];const pa=[a.x+La[0]*o,a.z+La[1]*o],pb=[b.x+Lb[0]*ob,b.z+Lb[1]*ob];
+    const X=rnLineX(pa,ta,pb,[-b.d[0],-b.d[1]]);const pts=X&&X.t>0&&X.u>0?rnBez(pa,[X.x,X.z],pb,10):[pa,pb];
+    rnPolyStripe(G.R,pts,ma.w,y,ma.col,guide?[1.2,2.6]:(ma.dash&&best.dash?ma.dash:null));}}
+/* 큰 교차로: 마주 보는 큰길끼리 직진 안내 점선 */
+function rnThroughLines(G,n,I){if(!(n.r>11))return;for(let i=0;i<I.length;i++)for(let j=i+1;j<I.length;j++){const a=I[i],b=I[j];if(a.E.cls>1&&b.E.cls>1)continue;if(a.d[0]*b.d[0]+a.d[1]*b.d[1]>-.88)continue;rnNodeLanes(G,n,[a,b],true);}}
+/* 교차로 모서리: 가장자리선을 연석 곡선을 따라 이어 그림 */
+function rnCornerLines(G,n,corners){const y=RY+.013;for(const C of corners){const sa=rnMarkSet(C.a.E).find(m=>m.k==='el'),sb=rnMarkSet(C.b.E).find(m=>m.k==='el');if(!sa||!sb)continue;
+  const off=(C.a.hw-Math.abs(sa.c)+C.b.hw-Math.abs(sb.c))/2,cv=C.curve;if(cv.length<2)continue;const pts=[];
+  for(let i=0;i<cv.length;i++){const p=cv[i],q=cv[Math.min(cv.length-1,i+1)],r=cv[Math.max(0,i-1)];let tx=q[0]-r[0],tz=q[1]-r[1];const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;let nx=-tz,nz=tx;if((n.x-p[0])*nx+(n.z-p[1])*nz<0){nx=-nx;nz=-nz;}pts.push([p[0]+nx*off,p[1]+nz*off]);}
+  rnPolyStripe(G.R,pts,(sa.w+sb.w)/2,y,sa.col,null);}}
 function rnDrawNode(G,n,ch){const top=RY+SWH;
   if(n.deg===1){const q=n.ends[0],E=NET.edges[q.e];
     if(E.cls<2){/* 큰길 끝: 인도로 막음 */const a=rnEndInfo(n,q),nl=a.nl,d=a.d,h=a.hw+a.sw,x=a.x,z=a.z;const P1=[x+nl[0]*h,top,z+nl[1]*h],P2=[x-nl[0]*h,top,z-nl[1]*h],P3=[P2[0]-d[0]*a.sw,top,P2[2]-d[1]*a.sw],P4=[P1[0]-d[0]*a.sw,top,P1[2]-d[1]*a.sw];
@@ -13592,6 +13624,7 @@ function rnDrawNode(G,n,ch){const top=RY+SWH;
     for(let i=0;i<inner.length-1;i++){const p0=inner[i],p1=inner[i+1],q0=outer[i],q1=outer[i+1];if(rnInCarr((p0[0]+p1[0]+q0[0]+q1[0])/4,(p0[1]+p1[1]+q0[1]+q1[1])/4,-1))continue;fq(G.W,[p0[0],top,p0[1]],[p1[0],top,p1[1]],[q1[0],top,q1[1]],[q0[0],top,q0[1]],SIDEWALK,[0,1,0],[[p0[0]/4,p0[1]/4],[p1[0]/4,p1[1]/4],[q1[0]/4,q1[1]/4],[q0[0]/4,q0[1]/4]]);
       fq(G.P,[p0[0],RY,p0[1]],[p1[0],RY,p1[1]],[p1[0],top,p1[1]],[p0[0],top,p0[1]],'#a9a59c',[n.x-p0[0],0,n.z-p0[1]]);
       const r0=outer2[i],r1=outer2[i+1];fq(G.P,[q0[0],top,q0[1]],[q1[0],top,q1[1]],[r1[0],.21,r1[1]],[r0[0],.21,r0[1]],grass?'#6e8f4c':'#b9b2a6',[0,1,0]);}}
+  try{if(n.deg===2)rnNodeLanes(G,n,I);else{rnCornerLines(G,n,corners);rnThroughLines(G,n,I);}}catch(e){}
   if(n.deg<3)return;
   /* 횡단보도 + 정지선 */
   for(const a of I){if(a.E.cls>2)continue;const sg=a.s===a.E.sA?1:-1,s0=a.s+sg*.6,s1=a.s+sg*3.6;const lo=Math.min(s0,s1),hi=Math.max(s0,s1);
@@ -13822,7 +13855,7 @@ function rnCurbQuad(a,b,c,d){const P4=[[a[0],a[2]],[b[0],b[2]],[c[0],c[2]],[d[0]
   for(let x=Math.floor(x0*2)/2+.25;x<x1;x+=.5)for(let z=Math.floor(z0*2)/2+.25;z<z1;z+=.5){let pos=0,neg=0;for(let i=0;i<4;i++){const v=cr(P4[i],P4[(i+1)%4],x,z);if(v>1e-6)pos++;else if(v<-1e-6)neg++;}if(pos&&neg)continue;
     const cx=Math.floor(x/CH),cz=Math.floor(z/CH);if(cx!==lcx||cz!==lcz){lcx=cx;lcz=cz;const k=ck(cx,cz);lm=CURB.get(k);if(!lm){lm=new Uint8Array(CURBN*CURBN);CURB.set(k,lm);}}lm[Math.floor((z-cz*CH)*2)*CURBN+Math.floor((x-cx*CH)*2)]=1;}}
 function rnCurbAt(x,z){const cx=Math.floor(x/CH),cz=Math.floor(z/CH),m=CURB.get(ck(cx,cz));if(!m)return 0;const i=Math.floor((x-cx*CH)*2),j=Math.floor((z-cz*CH)*2);return m[j*CURBN+i];}
-function rnCurbPrune(){if(CURB.size<260)return;const pcx=Math.floor(P.x/CH),pcz=Math.floor(P.z/CH);for(const k of[...CURB.keys()]){const[cx,cz]=k.split(',').map(Number);if(Math.abs(cx-pcx)>7||Math.abs(cz-pcz)>7)CURB.delete(k);}}
+function rnCurbPrune(){if(CURB.size<260)return;const pcx=Math.floor(P.x/CH),pcz=Math.floor(P.z/CH);for(const k of[...CURB.keys()]){const cx=typeof k==='number'?Math.floor(k/100000)-50000:+String(k).split(',')[0],cz=typeof k==='number'?k%100000-50000:+String(k).split(',')[1];if(Math.abs(cx-pcx)>7||Math.abs(cz-pcz)>7)CURB.delete(k);}}
 {const _g=groundY0;groundY0=function(x,z){const b=_g(x,z);if(CURB.size&&b<RY+SWH-.01&&rnCurbAt(x,z))return RY+SWH;return b;};}
 /* 보행자 신호등: 길을 건너는 방향마다 걷기(흰색)/멈춤(주황) */
 function rnPedSignals(G,n,I){const top=RY+SWH;for(const a of I){if(a.E.cls>2)continue;const sg=a.s===a.E.sA?1:-1,q=rnAt(a.E,a.s+sg*2.1),nx=-q.uz,nz=q.ux,A=Math.abs(a.d[1])>Math.abs(a.d[0]),id=A?7:9;
@@ -14440,6 +14473,19 @@ function f35bAnim(F,inp,gearDown,dt){const C=F.ctl,k=Math.min(1,dt*6);C.p+=(inp.
   F.gearT=Math.max(0,Math.min(1,F.gearT+(gearDown?1:-1)*dt/3.2));const e=x=>x<0?0:x>1?1:x*x*(3-2*x),gk=e((F.gearT-.25)/.75),dk=gearDown?e(F.gearT/.25):(F.gearT>.25?1:e(F.gearT/.25));
   for(const g of F.gear)g.o.quaternion.copy(g.qu).slerp(_fid,gk);
   for(const d of F.door)d.o.rotation.z=d.open*dk;}
+/* ---------- v162: 유도 미사일 발사기 락온 ---------- */
+try{if(typeof GRIP!=='undefined'&&GRIP.rpg)GRIP.jav=GRIP.rpg;if(typeof GSP!=='undefined'&&GSP.rpg)GSP.jav=GSP.rpg;}catch(e){}
+var _jd=new THREE.Vector3(),_jp={x:0,y:0,z:0};
+function jlEl(){let e=document.getElementById('jlock');if(!e){e=document.createElement('div');e.id='jlock';e.className='hud';e.style.cssText='position:fixed;left:50%;top:calc(50% + 34vmin);transform:translateX(-50%);font:700 15px system-ui;letter-spacing:.08em;padding:4px 10px;border-radius:6px;background:rgba(0,0,0,.45);pointer-events:none;z-index:30';e.hidden=true;document.body.appendChild(e);}return e;}
+function javLockTick(dt){const el=jlEl(),on=P.cur==='jav'&&!!P.ads&&!P.car&&state==='play';if(!on){P.jl=null;P.jlT=0;el.hidden=true;return;}
+  P.jlS=(P.jlS||0)-dt;if(P.jlS<=0){P.jlS=.15;camera.getWorldDirection(_jd);const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;let best=null,bs=9;
+    for(const T of airTL()){if(tgtDead(T)||T.type==='ped'||(T.type==='cop'&&!(T.o.mil||T.o.big)))continue;tgtPos(T,_jp);const vx=_jp.x-cx,vy=_jp.y-cy,vz=_jp.z-cz,d=Math.hypot(vx,vy,vz);if(d<12||d>650)continue;
+      const ang=Math.acos(clamp((vx*_jd.x+vy*_jd.y+vz*_jd.z)/d,-1,1));if(ang>.13)continue;const sc=ang*4+d*.0004;if(sc<bs){bs=sc;best=T;}}
+    if(!best){P.jl=null;P.jlT=0;}else if(!P.jl||best.o!==P.jl.o){P.jl=best;P.jlT=0;}}
+  if(P.jl&&!tgtDead(P.jl)){const was=P.jlT>=.9;P.jlT+=dt;if(!was&&P.jlT>=.9){try{tone(1900,1900,.16,.12);}catch(e){}}else if(!was){P.jlB=(P.jlB||0)-dt;if(P.jlB<=0){P.jlB=.18;try{tone(1100,1100,.04,.06);}catch(e){}}}
+    const ok=P.jlT>=.9;el.hidden=false;el.textContent=ok?'락온! 발사하세요':'락온 중… '+Math.round(Math.min(1,P.jlT/.9)*100)+'%';el.style.color=ok?'#ff5a4a':'#ffd36a';}
+  else{el.hidden=false;el.textContent='표적을 조준경 가운데에';el.style.color='#cfd6dd';}}
+{const _u=updateV28;updateV28=function(dt){_u(dt);try{javLockTick(dt);}catch(e){}};}
 
 requestAnimationFrame(frame);
 })();
