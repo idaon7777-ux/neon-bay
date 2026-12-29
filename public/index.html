@@ -15430,6 +15430,59 @@ function nwHouses(dt){NW.ghT-=dt;if(NW.ghT<=0){NW.ghT=1;const pcx=Math.floor(P.x
       if(d<11)r.near+=dt;else r.near=Math.max(0,r.near-dt);if(r.near>2.2||(time-P.lastShot<.3&&d<45))r.grp.prov=true;}
     if(r.grp.prov&&alive===0&&!NW.q.length){r.cleared=true;const cash=RI(8,20)*100;P.money+=cash;notify(`${r.name} 아지트를 소탕했어요! +$${cash.toLocaleString()}`,3);try{tone(660,990,.25,.15);}catch(e){}}}}
 {const _ux=updateExtra;updateExtra=function(dt){_ux(dt);try{if(dt>0)nwTick(dt);}catch(e){console.error('nwTick',e);}};}
+/* ---------- v176: 로켓 발사기 조준 다시 만들기 + 유도 발사기 락온 박스 ----------
+   로켓 발사기 조준경(실제 RPG-7의 PGO-7 광학 조준경 모양을 참고):
+   · 둥근 접안렌즈 시야(가장자리 검게) · 가운데 ∧ 조준 표시(이 게임 로켓은 직진하므로 이게 곧 맞는 곳)
+   · 좌우 리드(앞질러 쏘기) 눈금: 움직이는 차를 쏠 때 앞쪽 눈금에 맞춤
+   · 왼쪽 아래 거리 측정 곡선: 높이 2.7m(전차·트럭 높이)인 표적이 곡선과 바닥선 사이에 꽉 차는 곳의 숫자 × 100m = 거리 (실제 화면 시야각으로 계산)
+   조준 안 할 때(허리 사격)는 GTA식 둥근 조준점.
+   유도 발사기: 표적을 따라다니는 네모 박스 — 락온하는 동안 노란 모서리가 큰 상태에서 표적 크기로 좁혀지며 깜빡이고, 락온되면 빨간 네모 + LOCK */
+const RK={cv:null,g:null,w:0,h:0,dpr:1,on:false,lockA:0,v:new THREE.Vector3()};
+function rkCanvas(){if(RK.cv)return RK.cv;const c=document.createElement('canvas');c.id='rkHud';c.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:8';(document.getElementById('game')||document.body).appendChild(c);RK.cv=c;RK.g=c.getContext('2d');return c;}
+function rkSize(){const c=rkCanvas(),dpr=Math.min(2,devicePixelRatio||1),w=innerWidth,h=innerHeight;if(w!==RK.w||h!==RK.h||dpr!==RK.dpr){RK.w=w;RK.h=h;RK.dpr=dpr;c.width=w*dpr;c.height=h*dpr;}RK.g.setTransform(dpr,0,0,dpr,0,0);}
+function rkClear(){if(!RK.on)return;RK.on=false;RK.g.clearRect(0,0,RK.w,RK.h);const cr=document.getElementById('cross');if(cr)cr.style.visibility='';}
+function rkCrossShown(){const cr=document.getElementById('cross');return cr&&!cr.hidden&&cr.offsetParent!==null&&getComputedStyle(cr).display!=='none';}
+function rkFocal(){return (RK.h/2)/Math.tan(camera.fov*Math.PI/360);}
+/* 허리 사격 조준점 */
+function rkHip(g,cx,cy,col){g.strokeStyle=col;g.lineWidth=2;g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=3;g.beginPath();g.arc(cx,cy,17,0,Math.PI*2);g.stroke();
+  for(let k=0;k<4;k++){const a=k*Math.PI/2;g.beginPath();g.moveTo(cx+Math.cos(a)*22,cy+Math.sin(a)*22);g.lineTo(cx+Math.cos(a)*30,cy+Math.sin(a)*30);g.stroke();}
+  g.fillStyle=col;g.beginPath();g.arc(cx,cy,2,0,Math.PI*2);g.fill();g.shadowBlur=0;}
+/* PGO-7식 조준경 */
+function rkScope(g,cx,cy,homing){const R=Math.min(RK.w,RK.h)*.43,f=rkFocal(),mil=f/1000,nt=typeof NIGHT==='number'?NIGHT:0,lit=nt>.45;/* 실제 조준경처럼: 낮엔 검은 눈금, 밤엔 주황 조명 */const ink=homing?(lit?'rgba(120,255,170,.95)':'rgba(10,40,20,.95)'):(lit?'rgba(255,190,90,.96)':'rgba(12,12,12,.95)'),dim=homing?(lit?'rgba(120,255,170,.6)':'rgba(10,40,20,.75)'):(lit?'rgba(255,190,90,.6)':'rgba(12,12,12,.75)'),halo=lit?'rgba(0,0,0,.9)':'rgba(255,255,255,.75)';
+  /* 접안렌즈 바깥은 검게 */g.fillStyle='#000';g.beginPath();g.rect(0,0,RK.w,RK.h);g.arc(cx,cy,R,0,Math.PI*2,true);g.fill('evenodd');
+  const vg=g.createRadialGradient(cx,cy,R*.78,cx,cy,R);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.75)');g.fillStyle=vg;g.beginPath();g.arc(cx,cy,R,0,Math.PI*2);g.fill();
+  g.strokeStyle='rgba(30,30,30,.9)';g.lineWidth=6;g.beginPath();g.arc(cx,cy,R,0,Math.PI*2);g.stroke();
+  g.shadowColor=halo;g.shadowBlur=2.5;g.strokeStyle=ink;g.fillStyle=ink;g.lineWidth=1.8;g.font='700 13px system-ui';g.textAlign='center';g.textBaseline='middle';
+  /* 가운데 ∧ (조준점) */const cw=Math.max(17,mil*12),ch=Math.max(12,mil*9);g.lineWidth=2.8;g.beginPath();g.moveTo(cx-cw,cy+ch);g.lineTo(cx,cy);g.lineTo(cx+cw,cy+ch);g.stroke();g.lineWidth=1.6;
+  /* 아래 세로선 */g.beginPath();g.moveTo(cx,cy+ch+6);g.lineTo(cx,cy+R*.55);g.stroke();
+  /* 좌우 리드 눈금: 10mil 간격, 짝수는 길게 + 숫자 */const step=Math.max(6,mil*10);for(let k=1;k<=10;k++){for(const s of[-1,1]){const x=cx+s*k*step;if(Math.abs(x-cx)>R*.82)continue;const L=k%2===0?9:5;g.beginPath();g.moveTo(x,cy-L*.3);g.lineTo(x,cy+L);g.stroke();if(k%4===0)g.fillText(String(k*10),x,cy+L+9);}}
+  g.beginPath();g.moveTo(cx-Math.min(R*.82,10*step),cy);g.lineTo(cx-cw-4,cy);g.moveTo(cx+cw+4,cy);g.lineTo(cx+Math.min(R*.82,10*step),cy);g.stroke();
+  /* 거리 측정 곡선 (표적 높이 2.7m) */{const bx=cx-R*.62,by=cy+R*.5,ranges=[200,300,400,600,800,1000];let px=[];g.strokeStyle=dim;g.fillStyle=dim;
+    const x0=bx,x1=cx-R*.08;g.beginPath();g.moveTo(x0,by);g.lineTo(x1,by);g.stroke();
+    g.beginPath();ranges.forEach((r,i)=>{const x=x0+(x1-x0)*i/(ranges.length-1),hpx=Math.min(R*.45,2.7/r*f);px.push([x,by-hpx,r]);i?g.lineTo(x,by-hpx):g.moveTo(x,by-hpx);});g.stroke();
+    for(const[x,y,r]of px){g.beginPath();g.moveTo(x,by);g.lineTo(x,by+4);g.stroke();g.fillText(String(r/100),x,by+13);}g.textAlign='left';g.fillText('2.7m',x0,by-R*.47);g.textAlign='center';}
+  g.shadowBlur=0;}
+/* 락온 박스 */
+function rkLock(g,cx,cy,dt){const T=P.jl;const f=rkFocal();
+  /* 락온 탐색 범위(조준경 가운데 원) */g.strokeStyle='rgba(120,255,170,.35)';g.setLineDash([4,6]);g.lineWidth=1.2;g.beginPath();g.arc(cx,cy,Math.tan(.13)*f,0,Math.PI*2);g.stroke();g.setLineDash([]);
+  if(!T||tgtDead(T)){RK.lockA=0;return;}
+  tgtPos(T,RK.v);const d=RK.v.distanceTo(camera.position);RK.v.project(camera);if(RK.v.z>1)return;const sx=(RK.v.x*.5+.5)*RK.w,sy=(-RK.v.y*.5+.5)*RK.h;
+  const k=Math.min(1,(P.jlT||0)/.9),locked=k>=1,base=Math.max(16,(T.r||3)*f/Math.max(1,d)*1.15),hs=base*(1+(1-k)*1.6);RK.lockA+=dt;
+  const blink=true,pulse=locked||Math.floor(RK.lockA*(4+k*10))%2===0;g.shadowColor='rgba(0,0,0,.9)';g.shadowBlur=3;
+  if(blink){const col=locked?'#ff3b30':(pulse?'#ffd34a':'rgba(255,211,74,.45)');g.strokeStyle=col;g.lineWidth=locked?2.6:2;const c=Math.max(7,hs*.35);
+    if(locked){g.strokeRect(sx-hs,sy-hs,hs*2,hs*2);g.beginPath();g.moveTo(sx,sy-6);g.lineTo(sx+6,sy);g.lineTo(sx,sy+6);g.lineTo(sx-6,sy);g.closePath();g.stroke();}
+    else for(const[ax,ay]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const x=sx+ax*hs,y=sy+ay*hs;g.beginPath();g.moveTo(x,y-ay*c);g.lineTo(x,y);g.lineTo(x-ax*c,y);g.stroke();}
+    g.fillStyle=col;g.font='700 12px system-ui';g.textAlign='left';g.textBaseline='bottom';g.fillText(locked?'LOCK':'LOCKING '+Math.round(k*100)+'%',sx-hs,sy-hs-4);g.textBaseline='top';g.fillText(Math.round(d)+'m',sx-hs,sy+hs+4);}
+  /* 조준경 가운데 → 표적 연결선 (표적이 가운데에서 벗어날 때) */if(Math.hypot(sx-cx,sy-cy)>hs+10){g.strokeStyle='rgba(255,211,74,.4)';g.lineWidth=1;g.beginPath();g.moveTo(cx,cy);g.lineTo(sx,sy);g.stroke();}
+  g.shadowBlur=0;}
+function rkTick(dt){const rk=(P.cur==='rpg'||P.cur==='jav')&&!P.car&&!P.ac&&state==='play'&&!P.inRoom&&!(typeof ROOM!=='undefined'&&ROOM.on);
+  if(!rk){rkClear();return;}const ads=!!P.ads,shown=ads||rkCrossShown();if(!shown){rkClear();return;}
+  rkSize();RK.on=true;const g=RK.g;g.clearRect(0,0,RK.w,RK.h);const cx=RK.w/2,cy=RK.h/2,cr=document.getElementById('cross');if(cr)cr.style.visibility='hidden';
+  {const old=document.getElementById('rpgsight');if(old)old.hidden=true;}
+  if(ads){rkScope(g,cx,cy,P.cur==='jav');if(P.cur==='jav')rkLock(g,cx,cy,dt);}
+  else rkHip(g,cx,cy,'rgba(255,255,255,.92)');
+  const jl=document.getElementById('jlock');if(jl&&ads)jl.style.top='calc(50% + 40vmin)';}
+{const _u=updateV28;updateV28=function(dt){const r=_u.apply(this,arguments);try{rkTick(dt);}catch(e){}return r;};}
 
 requestAnimationFrame(frame);
 })();
