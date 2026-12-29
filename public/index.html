@@ -702,7 +702,7 @@ function* genChunkG(cx,cz){
   const ringBox=(B,a,b,c,d,y0,y1,e,col,bot)=>{const A=a-e,Z=b-e,C=c+e,D=d+e,k=bot&&e>.14?shadeHex(col,.62):0,O=[[A,D],[C,D],[C,Z],[A,Z]],I=[[a,d],[c,d],[c,b],[a,b]];for(let i=0;i<4;i++){const p=O[i],q=O[(i+1)%4],r=I[i],s=I[(i+1)%4],w=Math.hypot(q[0]-p[0],q[1]-p[1])/8,v=y0/8,uv=(h)=>[[0,v],[w,v],[w,v+h],[0,v+h]];B.quad([p[0],y0,p[1]],[q[0],y0,q[1]],[q[0],y1,q[1]],[p[0],y1,p[1]],col,uv((y1-y0)/8));if(e>.1&&y1<40)B.quad([p[0],y1,p[1]],[q[0],y1,q[1]],[s[0],y1,s[1]],[r[0],y1,r[1]],col,uv(e/8));if(k)B.quad([q[0],y0,q[1]],[p[0],y0,p[1]],[r[0],y0,r[1]],[s[0],y0,s[1]],k,uv(e/8));}};
   const roofBits=(a,b,c,d,h,Q)=>{const w=c-a,e=d-b,rr=(x,y)=>x+Q()*(y-x);if(w<9||e<9)return;const n=1+Math.floor(Q()*3);for(let i=0;i<n;i++){const s=rr(1.6,2.8),x=rr(a+1.2,c-1.2-s),z=rr(b+1.2,d-1.2-s),t=rr(1,1.7);Pl.box(x,h+.2,z,x+s,h+.2+t,z+s*.8,'#c6c8c6');ch.col.push({x0:x,z0:z,x1:x+s,z1:z+s*.8,h:h+.2+t});Pl.prism(x+s/2,z+s*.4,h+.2+t,h+.3+t,s*.3,s*.3,10,'#3a3f44');Pl.box(x+.1,h,z+.1,x+.3,h+.2,z+s*.8,'#555');Pl.box(x+s,h+.35,z+s*.3,x+s+rr(1,3),h+.75,z+s*.3+.4,'#a9adac');}
     const x=rr(a+1.5,c-5),z=rr(b+1.5,d-4.5);Pl.box(x,h,z,x+3.4,h+2.7,z+2.9,'#cfc9bd');ch.col.push({x0:x-.15,z0:z-.15,x1:x+3.55,z1:z+3.05,h:h+2.9});Pl.box(x-.15,h+2.7,z-.15,x+3.55,h+2.9,z+3.05,'#8d8a84');Pl.box(x+1.1,h,z-.05,x+2.1,h+2.1,z,'#5a6066');for(let i=0;i<3;i++){const X=rr(a+1,c-1),Z=rr(b+1,d-1);Pl.prism(X,Z,h,h+rr(.6,1.2),.13,.13,6,'#9a9d9e');}};
-  const addB=(a,b,c,d,h,fc,opt)=>{opt=opt||{};const o_=[a,b,c,d];ADDB_F=null;if(typeof rnFitRect==='function'&&NET.ready){const f_=rnFitRect(a,b,c,d,cx,cz);if(!f_){rnVoid(a,b,c,d,null);return;}if(f_[0]!==a||f_[1]!==b||f_[2]!==c||f_[3]!==d)rnVoid(a,b,c,d,f_);a=f_[0];b=f_[1];c=f_[2];d=f_[3];}if(hwyBlock(a,b,c,d)){if(typeof rnVoid==='function')rnVoid(o_[0],o_[1],o_[2],o_[3],null);return;}if(typeof rnBuilt==='function')rnBuilt(a,b,c,d);ADDB_F={o:o_,f:[a,b,c,d]};
+  const addB=(a,b,c,d,h,fc,opt)=>shapeB(addB0,a,b,c,d,h,fc,opt,cx,cz);const addB0=(a,b,c,d,h,fc,opt)=>{opt=opt||{};const o_=[a,b,c,d];ADDB_F=null;if(typeof rnFitRect==='function'&&NET.ready){const f_=rnFitRect(a,b,c,d,cx,cz);if(!f_){rnVoid(a,b,c,d,null);return;}if(f_[0]!==a||f_[1]!==b||f_[2]!==c||f_[3]!==d)rnVoid(a,b,c,d,f_);a=f_[0];b=f_[1];c=f_[2];d=f_[3];}if(hwyBlock(a,b,c,d)){if(typeof rnVoid==='function')rnVoid(o_[0],o_[1],o_[2],o_[3],null);return;}if(typeof rnBuilt==='function')rnBuilt(a,b,c,d);ADDB_F={o:o_,f:[a,b,c,d]};
     if(!opt.noVar&&h>=16&&c-a>=11&&d-b>=11){const vh=hash(Math.round((a+c)/8),Math.round((b+d)/8),77);if(vh<(h>=30?.42:.2)){addVar(a,b,c,d,h,fc,opt,hash(Math.round((a+c)/8),Math.round((b+d)/8),78));return;}}aoRing(a,b,c,d,.2);
     const y0=opt.y0||.15,shop=!opt.noShop&&!opt.roof&&h>=8.5,fy=shop?4.6:y0,T=bkSty(a,b,c,d,h,fc,opt),st=T.s,Q=T.r,B=opt.slum?fbOf(5):st?fbOf(st):F,col=T.col,SD=sidesOf(a,b,c,d),rc=opt.roof||pk(['#8f8b85','#7c7e82','#a29d94','#6f7176']),ph=.9;
     const trim=st===1?'#c4ccd2':st===2?'#d8cdbc':st===4?'#fffaf0':st===3?'#fbfaf6':'#ddd8ce',house=st===5;
@@ -15483,6 +15483,76 @@ function rkTick(dt){const rk=(P.cur==='rpg'||P.cur==='jav')&&!P.car&&!P.ac&&stat
   else rkHip(g,cx,cy,'rgba(255,255,255,.92)');
   const jl=document.getElementById('jlock');if(jl&&ads)jl.style.top='calc(50% + 40vmin)';}
 {const _u=updateV28;updateV28=function(dt){const r=_u.apply(this,arguments);try{rkTick(dt);}catch(e){}return r;};}
+/* ---------- v177: 건물 모양 다양하게 — ㄱ자 · ㄷ자 · ㅁ자(중정) · T자 · 저층부+타워 ----------
+   큰 대지의 일반 건물을 여러 동으로 나눠 실제 도시처럼. 동마다 높이도 조금씩 다르게. 길 쪽을 앞으로 보고 배치. */
+var SHAPE_N={},SHAPE_EX={};
+function shapeB(addB0,a,b,c,d,h,fc,opt,cx,cz){opt=opt||{};const w=c-a,dd=d-b;
+  if(opt.roof||opt.noShop||opt.slum||opt.y0||opt.noVar||opt.house||opt.part||w<20||dd<20||h<9)return addB0(a,b,c,d,h,fc,opt);
+  const r=hash(Math.round(a*1.7),Math.round(b*1.3),901),r2=hash(Math.round(c),Math.round(d),902);
+  let kind=r<.2?'rect':r<.4?'L':r<.58?'U':r<.7?'O':r<.85?'pod':'T';if(kind==='O'&&(w<32||dd<32))kind='U';if(kind==='rect')return addB0(a,b,c,d,h,fc,opt);
+  /* 길 방향 */let side='w';try{if(NET.ready){const mx=(a+c)/2,mz=(b+d)/2,nb=rnNearest(mx,mz,90);if(nb){const dx=nb.px-mx,dz=nb.pz-mz;side=Math.abs(dx)/w>Math.abs(dz)/dd?(dx<0?'w':'e'):(dz<0?'n':'s');}}}catch(e){}
+  const along=side==='w'||side==='e'?dd:w,deep=side==='w'||side==='e'?w:dd;
+  /* 분수 좌표(u: 길을 따라, v: 길에서 안쪽) → 실제 사각형 */const R_=(u0,u1,v0,v1)=>{if(side==='w')return[a+v0*w,b+u0*dd,a+v1*w,b+u1*dd];if(side==='e')return[c-v1*w,b+u0*dd,c-v0*w,b+u1*dd];if(side==='n')return[a+u0*w,b+v0*dd,a+u1*w,b+v1*dd];return[a+u0*w,d-v1*dd,a+u1*w,d-v0*dd];};
+  const parts=[],flip=r2<.5,H=k=>Math.max(9,Math.round(h*k));
+  const P=(u0,u1,v0,v1,k,o)=>{if(flip){const t=u0;u0=1-u1;u1=1-t;}parts.push([R_(u0,u1,v0,v1),H(k),o||{}]);};
+  if(kind==='L'){P(0,1,0,.46,1);P(0,.42,.46,1,.78+r2*.3);}
+  else if(kind==='U'){/* ㄷ자: 길 쪽으로 열린 앞마당 */const ww=Math.max(.3,9/along);P(0,1,.56,1,1);P(0,ww,0,.56,.72+r2*.2);P(1-ww,1,0,.56,.72+r2*.2);}
+  else if(kind==='O'){const t=Math.max(.24,9/Math.min(along,deep));P(0,1,0,t,.85);P(0,1,1-t,1,1);P(0,t,t,1-t,.7);P(1-t,1,t,1-t,.7);}
+  else if(kind==='T'){P(0,1,0,.42,.8);P(.3,.7,.42,1,1.12);}
+  else if(kind==='pod'){/* 저층 상가(포디움) 위에 뒤로 물러난 타워 */parts.push([[a,b,c,d],9,{}]);const ins=.16;const q=R_(ins,1-ins,.3,1-ins*.6);parts.push([q,Math.max(h,24),{y0:9,noShop:true,part:1}]);}
+  for(const[q]of parts){if(q[2]-q[0]<7.5||q[3]-q[1]<7.5)return addB0(a,b,c,d,h,fc,opt);}
+  SHAPE_N[kind]=(SHAPE_N[kind]||0)+1;(SHAPE_EX[kind]=SHAPE_EX[kind]||[]).push([(a+c)/2,(b+d)/2,side,h]);
+  for(const[q,hh,o]of parts)addB0(q[0],q[1],q[2],q[3],hh,fc,Object.assign({},opt,o,{part:1,noVar:kind!=='pod'||!o.y0?true:opt.noVar}));}
+/* ---------- v177: 병원·경찰서·은행 외관을 그 시설답게 ----------
+   병원: 흰 외벽 + 파란 유리 커튼월, 큰 빨간 십자, 옥상 헬기장(H), 응급실 캐노피·구급차 구역, 유리 현관, 건물 이름 간판
+   경찰서: 남색 포치(기둥)와 "POLICE 경찰서" 간판, 파란·흰 체크 띠, 현관 양옆 파란 등, 깃대 3개, 옥상 무전 철탑, 볼라드, 순찰차 주차장 펜스
+   은행: 금색 테두리 간판, 현관 계단, ATM 부스 */
+function lmTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;}
+function lmSign(grp,tex,x,y,z,w,h,ry,glow){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:tex,emissive:lin('#ffffff'),emissiveMap:tex,emissiveIntensity:glow===undefined?.55:glow,roughness:.5,transparent:true}));m.position.set(x,y,z);m.rotation.y=ry;m.userData.own=true;grp.add(m);return m;}
+function lmBuild(ch){if(ch._lm!==undefined)return;ch._lm=null;const ty=chunkType(ch.cx,ch.cz);if(ty!=='hospital'&&ty!=='police'&&ty!=='bank')return;if(!ch.builds||!ch.builds.length)return;
+  const L0=ch.cx*CH,Z0=ch.cz*CH;/* 시설 본관 = 대지 서쪽(앞) 첫 건물 */let b=null;for(const q of ch.builds){if(q.x0<L0+12){b=q;break;}}if(!b)b=ch.builds[0];
+  const S=newSite(ch),grp=new THREE.Group(),x0=b.x0,z0=b.z0,x1=b.x1,z1=b.z1,H=b.h||14,zc=(z0+z1)/2,ry=-Math.PI/2;ch._lm=ty;
+  const col=(q)=>ch.col.push(q);
+  if(ty==='hospital'){
+    /* 파란 유리 커튼월(가운데 세로) + 흰 세로 핀 */S.GL.box(x0-.18,4.6,zc-6,x0-.02,H-1.2,zc+6,'#6fb6e8');for(let z=zc-6;z<=zc+6.01;z+=1.5)S.Pl.box(x0-.26,4.6,z-.06,x0-.02,H-1.2,z+.06,'#e9eef2');for(let y=4.6;y<H-1;y+=3.4)S.Pl.box(x0-.26,y-.06,zc-6,x0-.02,y+.06,zc+6,'#e9eef2');
+    for(const z of[z0+2.5,z1-2.5])S.Pl.box(x0-.5,4.4,z-.9,x0,H+.6,z+.9,'#f6f8fa');
+    /* 큰 빨간 십자 (앞면 위쪽, 빛남) */{const cy=H-3.2,cz=z0+5.5;S.Lm.box(x0-.4,cy-2.4,cz-.8,x0-.2,cy+2.4,cz+.8,'#ff2d3a');S.Lm.box(x0-.4,cy-.8,cz-2.4,x0-.2,cy+.8,cz+2.4,'#ff2d3a');}
+    /* 옥상 헬기장 */{const hx=(x0+x1)/2+2,hz=zc,R=Math.min(7,(x1-x0)/2-2.5,(z1-z0)/2-2.5),y=H+.32;S.Pl.box(hx-R,H+.05,hz-R,hx+R,y,hz+R,'#3a3e44');
+      for(let i=0;i<24;i++){const a=i/24*Math.PI*2,a2=(i+1)/24*Math.PI*2,r0=R*.78,r1=R*.86;S.BA.quad([hx+Math.cos(a)*r0,y+.02,hz+Math.sin(a)*r0],[hx+Math.cos(a2)*r0,y+.02,hz+Math.sin(a2)*r0],[hx+Math.cos(a2)*r1,y+.02,hz+Math.sin(a2)*r1],[hx+Math.cos(a)*r1,y+.02,hz+Math.sin(a)*r1],'#f2f2f2');}
+      const k=R*.38;S.BA.top(hx-k,y+.03,hz-k,hx-k*.55,hz+k,'#f2f2f2',4);S.BA.top(hx+k*.55,y+.03,hz-k,hx+k,hz+k,'#f2f2f2',4);S.BA.top(hx-k*.55,y+.03,hz-k*.15,hx+k*.55,hz+k*.15,'#f2f2f2',4);
+      for(let i=0;i<8;i++){const a=i/8*Math.PI*2;S.Lm.box(hx+Math.cos(a)*R-.18,y,hz+Math.sin(a)*R-.18,hx+Math.cos(a)*R+.18,y+.25,hz+Math.sin(a)*R+.18,'#7dff9a');}
+      col({x0:hx-R,z0:hz-R,x1:hx+R,z1:hz+R,h:y});}
+    /* 응급실 캐노피 + 구급차 구역 (남쪽 앞) */{const za=z1-13,zb=z1-2;S.Pl.box(x0-10,4.1,za,x0,4.55,zb,'#f4f6f8');S.Pl.box(x0-10.05,3.7,za,x0-9.85,4.55,zb,'#d62839');S.Pl.box(x0-10,3.7,za-.05,x0,4.55,za+.15,'#d62839');
+      for(const z of[za+.6,zb-.6])S.Pl.box(x0-9.6,0,z-.25,x0-9.1,4.1,z+.25,'#dfe3e7');for(const z of[za+.6,zb-.6])col({x0:x0-9.6,z0:z-.25,x1:x0-9.1,z1:z+.25,h:4.1});
+      S.BA.top(x0-9,.17,za+1.2,x0-1,zb-1.2,'#3c4047',4);for(const z of[za+1.2,zb-1.2])S.BA.top(x0-9,.18,z-.08,x0-1,z+.08,'#ffd23a',4);S.BA.top(x0-9,.18,za+1.2,x0-8.84,zb-1.2,'#ffd23a',4);
+      S.GL.box(x0-.6,.15,za+2,x0-.05,3.4,zb-2,'#9ccbe0');
+      lmSign(grp,lmTex(512,96,(g,w,h)=>{g.fillStyle='#d62839';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='bold 54px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('응급실  EMERGENCY',w/2,h/2+2);}),x0-10.1,4.13,(za+zb)/2,10.6,1.95,ry,.9);
+      lmSign(grp,lmTex(512,128,(g,w,h)=>{g.fillStyle='rgba(0,0,0,0)';g.fillRect(0,0,w,h);g.fillStyle='#ffd23a';g.font='bold 70px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('AMBULANCE',w/2,h/2);}),x0-5,.2,(za+zb)/2,8,1.8,ry,.2).rotation.set(-Math.PI/2,0,-Math.PI/2);}
+    /* 유리 현관 */{S.GL.box(x0-3.2,.15,zc-3,x0-.02,3.2,zc+3,'#a9d5ea');S.Pl.box(x0-3.3,3.2,zc-3.2,x0,3.5,zc+3.2,'#dfe5ea');for(const z of[zc-3,zc+3])S.Pl.box(x0-3.3,.15,z-.1,x0-3.1,3.2,z+.1,'#c8d0d6');}
+    /* 이름 간판 */lmSign(grp,lmTex(1024,160,(g,w,h)=>{g.fillStyle='#ffffff';g.fillRect(0,0,w,h);g.fillStyle='#d62839';g.fillRect(28,30,100,100);g.fillStyle='#fff';g.fillRect(66,42,24,76);g.fillRect(40,68,76,24);g.fillStyle='#16467a';g.font='bold 84px sans-serif';g.textBaseline='middle';g.fillText('네온 베이 종합병원',160,84);}),x0-.6,H+1.9,zc,17,2.65,ry,.6);
+    S.Pl.box(x0-.55,H-.2,zc-8.6,x0-.45,H+3.3,zc+8.6,'#d9dee3');}
+  else if(ty==='police'){
+    /* 남색 포치 + 기둥 */const pa=zc-6,pb=zc+6;S.Pl.box(x0-5,4.2,pa,x0,4.9,pb,'#1b2f5a');S.Pl.box(x0-5.05,4.2,pa,x0-4.85,4.9,pb,'#e8ecf2');for(const z of[pa+.7,zc-2,zc+2,pb-.7]){S.Pl.prism(x0-4.3,z,.15,4.2,.32,.32,10,'#e9edf2');col({x0:x0-4.65,z0:z-.35,x1:x0-3.95,z1:z+.35,h:4.2});}
+    S.Pl.box(x0-6,.15,pa-.5,x0,.45,pb+.5,'#b9bec6');S.Pl.box(x0-5.3,.45,pa-.2,x0,.75,pb+.2,'#c4c9d0');
+    /* 파란·흰 체크 띠 */for(let z=z0,k=0;z<z1-.01;z+=1.2,k++){S.Pl.box(x0-.12,3.6,z,x0-.02,4.1,Math.min(z1,z+1.2),k%2?'#ffffff':'#1d4ea8');S.Pl.box(x0-.12,3.1,z,x0-.02,3.6,Math.min(z1,z+1.2),k%2?'#1d4ea8':'#ffffff');}
+    /* 현관 파란 등 */for(const z of[zc-1.8,zc+1.8]){S.Pl.box(x0-.5,2.2,z-.25,x0-.05,2.9,z+.25,'#1a1d22');S.Lm.box(x0-.55,2.3,z-.2,x0-.45,2.8,z+.2,'#4aa8ff');}
+    /* 간판 */lmSign(grp,lmTex(1024,192,(g,w,h)=>{g.fillStyle='#14264d';g.fillRect(0,0,w,h);g.strokeStyle='#e8c35a';g.lineWidth=8;g.strokeRect(8,8,w-16,h-16);
+      /* 별 배지 */g.fillStyle='#e8c35a';g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?28:64;g.lineTo(110+Math.cos(a)*r,96+Math.sin(a)*r);}g.closePath();g.fill();
+      g.fillStyle='#fff';g.font='bold 92px sans-serif';g.textBaseline='middle';g.fillText('POLICE',200,70);g.font='bold 52px sans-serif';g.fillStyle='#cfe0ff';g.fillText('네온 베이 경찰서',204,146);}),x0-5.12,4.55,zc,11.6,2.2,ry,.75);
+    /* 깃대 3개 + 깃발 */for(let i=0;i<3;i++){const z=z0+3+i*2.4,x=x0-9;S.Pl.prism(x,z,.15,9.5,.07,.07,8,'#d0d4d8');col({x0:x-.15,z0:z-.15,x1:x+.15,z1:z+.15,h:9.5});
+      const tex=lmTex(192,128,(g,w,h)=>{if(i===1){g.fillStyle='#14264d';g.fillRect(0,0,w,h);g.fillStyle='#e8c35a';g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,r=k%2?14:32;g.lineTo(96+Math.cos(a)*r,64+Math.sin(a)*r);}g.fill();}else{for(let k=0;k<7;k++){g.fillStyle=k%2?'#fff':(i?'#1d6fd1':'#c8202f');g.fillRect(0,k*h/7,w,h/7);}g.fillStyle=i?'#14264d':'#1b2f6a';g.fillRect(0,0,w*.42,h*.57);}});
+      const f=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.2),new THREE.MeshStandardMaterial({map:tex,side:THREE.DoubleSide,roughness:.8}));f.position.set(x,8.8,z+.95);f.rotation.y=Math.PI/2;f.userData.flag=1;grp.add(f);}
+    /* 옥상 무전 철탑 + 접시 */{const tx=x1-5,tz=z0+5;for(let y=H;y<H+14;y+=2){const w=1.1*(1-(y-H)/18);for(const[a,c]of[[-1,-1],[1,-1],[-1,1],[1,1]])S.Pl.box(tx+a*w-.06,y,tz+c*w-.06,tx+a*w+.06,y+2,tz+c*w+.06,'#a5a9ad');S.Pl.box(tx-w,y+1.9,tz-w,tx+w,y+2,tz-w+.08,'#a5a9ad');}
+      S.Lm.box(tx-.2,H+14,tz-.2,tx+.2,H+14.4,tz+.2,'#ff3b30');S.Pl.prism(x1-9,z0+4,H,H+1.2,.15,.15,6,'#888');S.Pl.prism(x1-9,z0+4,H+1.2,H+1.5,.9,.9,12,'#e2e4e6');}
+    /* 볼라드 + 순찰차 주차장 펜스 */for(let z=z0;z<=z1;z+=2.2){S.Pl.prism(x0-6.6,z,.15,1,.16,.16,8,'#2d3a55');S.Pl.box(x0-6.68,.8,z-.17,x0-6.52,.88,z+.17,'#f0f0f0');col({x0:x0-6.8,z0:z-.2,x1:x0-6.4,z1:z+.2,h:1});}
+    for(const zz of[z1+1,Math.min(Z0+CH-1,z1+12)]){const q=[x0-2,zz-.06,x0+14,zz+.06];if(q[3]>Z0+CH)continue;chainF(S,q,true);S.Pl.box(q[0],0,q[1],q[2],.12,q[3],'#6d7178');col({x0:q[0],z0:q[1]-.05,x1:q[2],z1:q[3]+.05,h:2.5});}}
+  else if(ty==='bank'){
+    lmSign(grp,lmTex(1024,160,(g,w,h)=>{g.fillStyle='#14361f';g.fillRect(0,0,w,h);g.strokeStyle='#d6b25a';g.lineWidth=10;g.strokeRect(10,10,w-20,h-20);g.fillStyle='#e9cf86';g.font='bold 86px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('MIAMI NATIONAL BANK',w/2,h/2+4);}),x0-3.2,13.7,zc,16,2.5,ry,.5);
+    {const z=z1-4;S.Pl.box(x0-3.2,.15,z-1.2,x0-.2,2.6,z+1.2,'#2f3a33');S.Lm.box(x0-3.25,1.2,z-.7,x0-3.15,1.9,z+.7,'#8fd3ff');S.Pl.box(x0-3.4,2.6,z-1.4,x0,2.8,z+1.4,'#d6b25a');col({x0:x0-3.2,z0:z-1.2,x1:x0-.2,z1:z+1.2,h:2.6});}}
+  flushSite(S);ch.group.add(grp);ch._lmG=grp;}
+var LM_T=0;
+{const _u=updateV28;updateV28=function(dt){const r=_u.apply(this,arguments);try{LM_T-=dt;if(LM_T<=0){LM_T=.5;const pcx=Math.floor(P.x/CH),pcz=Math.floor(P.z/CH);for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const ch=chunks.get(ck(pcx+a,pcz+b));if(ch&&ch.group&&ch.builds&&ch.builds.length&&ch._lm===undefined)lmBuild(ch);}}
+  /* 깃발 펄럭임 */for(const ch of chunks.values())if(ch._lmG)for(const f of ch._lmG.children)if(f.userData.flag)f.rotation.y=Math.PI/2+Math.sin(time*2.3+f.position.z)*.18;}catch(e){}return r;};}
 
 requestAnimationFrame(frame);
 })();
