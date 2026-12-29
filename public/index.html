@@ -15165,7 +15165,7 @@ function ncrCopDrive(c,dt){const T=c.npcTgt,I=c.npcInc;const d=Math.hypot(T.x-c.
   if(c.stuck>.9){c.rev=1;c.stuck=0;c.revS=Math.sign(diff)||1;}if(c.rev>0){c.rev-=dt;thr=-1;steer=c.revS;}
   drive(c,thr,steer,hb,dt);}
 function ncrRelease(c){c.npcTgt=null;c.npcInc=null;c.rn=null;c.stuck=0;c.rev=0;}
-{const _nu=npcUpdate;npcUpdate=function(c,dt){if(c.npcTgt){if(!cars.includes(c.npcTgt)||c.npcTgt.dead&&!c.npcInc){ncrRelease(c);}else return ncrCopDrive(c,dt);}return _nu(c,dt);};}
+{const _nu=npcUpdate;npcUpdate=function(c,dt){if(c.npcTgt){if(!c.npcTgt.isPt&&(!cars.includes(c.npcTgt)||c.npcTgt.dead&&!c.npcInc)){ncrRelease(c);}else return ncrCopDrive(c,dt);}return _nu(c,dt);};}
 function ncrTick(dt){for(let i=NCR.list.length-1;i>=0;i--){const I=NCR.list[i],T=I.perp;I.t+=dt;
     I.cops=I.cops.filter(c=>cars.includes(c)&&!c.dead&&c.driver==='npc');
     const gone=!cars.includes(T);
@@ -15293,6 +15293,143 @@ function milExtra(ch,cx,cz){const S=newSite(ch),X0=cx*CH,Z0=cz*CH,X1=X0+CH,Z1=Z0
   for(let v=330;v<560;v+=5){box(116,v,117,v+3.6,0,1.1,'#a8a69c','Pl',true);if(v>=470)box(139,v,140,v+3.6,0,1.1,'#a8a69c','Pl',true);}
   flushSite(S);}
 {const st=SITES.find(s=>s.kind==='milbase');if(st){const _b=st.build;st.build=function(ch,cx,cz,ix,iz){const r=_b.apply(this,arguments);try{milExtra(ch,cx,cz);}catch(e){console.error('milExtra',e);}return r;};}}
+/* ---------- v175: GTA6식 거리 사건 — 갱단 총격전 · 무장 괴한 난동 · 갱단이 점거한 건물 ----------
+   NPC끼리 서로 쏘고(편 나눔), 시민은 도망치고, 경찰이 차로 출동해 내려서 대응. 플레이어가 건드리면 그 편이 플레이어도 공격. */
+const NW={ev:[],q:[],next:R(70,120),gh:new Map(),ghT:0,warnT:0};
+const NW_LOOK={
+  g1:()=>({skin:pick(SKINS),shirt:pick(['#7a1f22','#8a2a1e','#6b1a2a']),pants:'#1d1f24',hair:pick(HAIRS),shoe:'#141414',longSleeve:Math.random()<.5,cap:Math.random()<.5?'#141414':undefined}),
+  g2:()=>({skin:pick(SKINS),shirt:pick(['#1f3f8a','#22508f','#1b2f5e']),pants:'#2a2a30',hair:pick(HAIRS),shoe:'#e8e8e8',longSleeve:Math.random()<.5,cap:Math.random()<.6?'#1a2a5a':undefined}),
+  ramp:()=>({skin:pick(SKINS),shirt:'#3b3d3a',pants:'#22252a',hair:pick(HAIRS),shoe:'#151515',longSleeve:true,cap:'#111111',vest:'#2a2c2a'}),
+  pol:()=>({skin:pick(SKINS),shirt:'#1f2f4f',pants:'#1a2338',hair:'#1b1410',cap:'#141c2e',vest:'#2a2d33',longSleeve:true,shoe:'#141414'})};
+const NW_NAME={g1:'칼라베라스',g2:'블루 바이퍼스'};
+function nwHostile(a,b){if(a===b)return false;if(a.team==='pol'&&b.team==='pol')return false;if(a.grp&&a.grp===b.grp)return false;return true;}
+function nwMake(x,z,team,grp,o){o=o||{};const lk=NW_LOOK[team==='gh'?(grp.col||'g1'):team]();const hm=makeHuman(lk);const gun=new THREE.Mesh(GUN.pistol.g,matGun);gun.castShadow=true;hm.handR.add(gun);
+  const y=o.roofY!==undefined?o.roofY:groundY(x,z);hm.g.position.set(x,y,z);
+  const c={h:hm,x,z,y,head:o.head||0,hp:team==='pol'?110:team==='ramp'?140:75,shootT:R(.5,1.4),ph:0,dead:false,deadT:0,fall:0,life:0,car:null,side:1,state:'nw',t:0,cw:0,aw:0,burst:0,rec:0,noLos:0,
+    gang:team!=='pol',nw:true,team,grp,hx:x,hz:z,leash:o.leash===undefined?14:o.leash,roofY:o.roofY,tgt:null,tgtT:0,strT:0,sx:0,sz:0,crouchPref:Math.random()<.5,acc:team==='pol'?.42:team==='ramp'?.36:.3,_lhp:0};
+  try{armGang(c,o.gun||(team==='pol'?'pistol':pick(['pistol','smg','smg','rifle'])));}catch(e){}if(!c.dmg)c.dmg=7;if(team==='pol')c.dmg=9;
+  c._lhp=c.hp;cops.push(c);return c;}
+/* 기존 경찰 AI(플레이어만 노림)에서는 빼고 따로 움직임 */
+{const _uc=updateCops;updateCops=function(dt){const nw=[];for(let i=cops.length-1;i>=0;i--)if(cops[i].nw){nw.push(cops[i]);cops.splice(i,1);}
+  try{return _uc.apply(this,arguments);}finally{for(let i=nw.length-1;i>=0;i--)if(!nw[i]._gone)cops.push(nw[i]);}};}
+function nwRemove(c){if(c._gone)return;c._gone=1;try{freeHuman(c.h);}catch(e){}const i=cops.indexOf(c);if(i>=0)cops.splice(i,1);}
+function nwPlayerHostile(c){if(c.team==='ramp')return true;if(c.team==='pol')return P.wanted>0;return !!(c.grp&&c.grp.prov);}
+function nwPickTarget(c){let best=null,bd=c.team==='ramp'?36:48;
+  for(const o of cops){if(!o.nw||o.dead||o===c||o._gone||!nwHostile(c,o))continue;const d=Math.hypot(o.x-c.x,o.z-c.z);if(d<bd){bd=d;best=o;}}
+  if(c.team==='ramp'&&!best||c.team==='ramp'&&bd>14){for(const p of peds){if(p.dead||p.ko)continue;const d=Math.hypot(p.x-c.x,p.z-c.z);if(d<Math.min(bd,30)){bd=d;best=p;}}}
+  if(nwPlayerHostile(c)&&state==='play'&&!P.inRoom&&!P.ac&&!P.dead){const d=Math.hypot(P.x-c.x,P.z-c.z);if(d<Math.min(bd+6,c.team==='ramp'?26:46)){best=P;bd=d;}}
+  return best;}
+function nwTY(t){return t===P?(P.y+1.25):((t.y||0)+1.2);}
+function nwShoot(c,t,d){const ang=c.head,tx=t.x,tz=t.z,ty=nwTY(t),ox=c.x+Math.sin(ang)*.6,oy=c.y+1.42-c.cw*.45,oz=c.z+Math.cos(ang)*.6;
+  if(!losClear(ox,oy,oz,tx,ty,tz)){c.noLos+=.5;return false;}c.noLos=0;
+  let acc=c.acc*(d<12?1.35:d>28?.55:1)*(t.cw>.5?.65:1);if(t===P)acc*=(P.car?.6:1)*(P.moveAmt>.5?.6:1)*(P.crW>.5?.7:1);const hit=Math.random()<acc;
+  const ex=hit?tx:tx+R(-1.6,1.6),ey=hit?ty:ty+R(-.6,1.2),ez=hit?tz:tz+R(-1.6,1.6);tracer({x:ox,y:oy,z:oz},{x:ex,y:ey,z:ez});emit(sparks,ox,oy,oz,R(-1,1),R(0,1),R(-1,1),.08,[1,.85,.5],0);
+  c.rec=1;const pd=Math.hypot(c.x-P.x,c.z-P.z),v=.3*Math.max(0,1-pd/240);if(v>.01){noise(2600,.05,v);noise(220,.09,v);}
+  if(Math.random()<.35)for(const p of peds)if(!p.dead&&Math.hypot(p.x-c.x,p.z-c.z)<45){p.flee=9;p.fleeFrom={x:c.x,z:c.z};}
+  if(!hit)return true;const dx=(tx-c.x)/(d||1),dz=(tz-c.z)/(d||1);
+  if(t===P){hurt(c.dmg*.55);}
+  else if(t.nw){t.hp-=c.dmg;t._nwHit=time;t.react={t:0,side:Math.random()<.5?-1:1,hard:1};bloodFx(t.x,(t.y||0)+1.2,t.z,dx,dz,6);if(t.hp<=0&&!t.dead){t.dead=true;t.deadT=0;t.vx=dx*2;t.vz=dz*2;t.fallDir=1;}}
+  else{bloodFx(t.x,(t.y||0)+1.1,t.z,dx,dz,8);killPed(t,dx*2.5,dz*2.5,false);}
+  return true;}
+function nwTick(dt){
+  for(let i=cops.length-1;i>=0;i--){const c=cops[i];if(!c.nw)continue;const h=c.h,pd=Math.hypot(c.x-P.x,c.z-P.z);
+    if(c.dead){c.deadT+=dt;c.x+=(c.vx||0)*dt;c.z+=(c.vz||0)*dt;if(c.vx){c.vx*=Math.pow(.05,dt);c.vz*=Math.pow(.05,dt);}poseDeath(h,c.deadT,c);h.g.position.set(c.x,c.y+.13*clamp((c.deadT-.3)/.55,0,1),c.z);if(c.deadT>30||pd>170)nwRemove(c);continue;}
+    if(pd>230){nwRemove(c);continue;}
+    /* 플레이어가 맞히면 그 편이 플레이어를 적으로 */if(c.hp<c._lhp-.5&&c._nwHit!==time&&c.grp&&!c.grp.prov&&c.team!=='pol'){c.grp.prov=true;}c._lhp=c.hp;
+    c.life+=dt;if(c.react){c.react.t+=dt;if(c.react.t>.45)c.react=null;}if(c.kvx||c.kvz){c.x+=c.kvx*dt;c.z+=c.kvz*dt;c.kvx*=Math.pow(.015,dt);c.kvz*=Math.pow(.015,dt);}
+    c.tgtT-=dt;if(c.tgtT<=0||!c.tgt||c.tgt.dead||c.tgt._gone||(c.tgt!==P&&c.tgt.ko)){c.tgtT=R(.35,.6);c.tgt=nwPickTarget(c);}
+    const t=c.tgt;let mv=0,aim=0,tx=null,tz=null,d=99;
+    if(t){d=Math.hypot(t.x-c.x,t.z-c.z);const far=c.team==='ramp'?16:24,near=c.team==='ramp'?4:8;
+      if(c.walkTo){tx=c.walkTo.x;tz=c.walkTo.z;if(Math.hypot(tx-c.x,tz-c.z)<2)c.walkTo=null;}
+      else if(d>far||c.noLos>2){tx=t.x;tz=t.z;}else if(d<near){tx=c.x-(t.x-c.x);tz=c.z-(t.z-c.z);}
+      else{aim=1;c.strT-=dt;if(c.strT<=0){c.strT=R(1.2,2.8);const s=Math.random()<.5?-1:1,a=Math.atan2(t.x-c.x,t.z-c.z)+s*Math.PI/2;c.sx=Math.sin(a);c.sz=Math.cos(a);c.strafe=Math.random()<.45;c.crouchPref=Math.random()<.5;}
+        if(c.strafe){tx=c.x+c.sx*3;tz=c.z+c.sz*3;}}
+      if(d<46)aim=Math.max(aim,tx===null?1:.6);}
+    else if(c.walkTo){tx=c.walkTo.x;tz=c.walkTo.z;if(Math.hypot(tx-c.x,tz-c.z)<1.5){c.walkTo=null;if(c.onArrive)c.onArrive(c);}}
+    else if(Math.hypot(c.hx-c.x,c.hz-c.z)>3){tx=c.hx;tz=c.hz;}
+    /* 지키는 자리에서 너무 멀리 안 감 */if(tx!==null&&c.leash>=0&&!c.walkTo&&Math.hypot(tx-c.hx,tz-c.hz)>c.leash){if(c.leash===0){tx=null;}else{const a=Math.atan2(tx-c.hx,tz-c.hz);tx=c.hx+Math.sin(a)*c.leash;tz=c.hz+Math.cos(a)*c.leash;}}
+    if(tx!==null&&c.roofY===undefined){const a2=Math.atan2(tx-c.x,tz-c.z),dd=Math.hypot(tx-c.x,tz-c.z);if(dd>.4){const sp=aim>.5?2.4:(c.team==='ramp'?3.4:4.6),st=Math.min(dd,sp*dt);const[nx,nz]=collideCircle(c.x+Math.sin(a2)*st,c.z+Math.cos(a2)*st,.35);c.x=nx;c.z=nz;mv=sp;c.mh=a2;}}
+    const crouchT=aim>.5&&!mv&&c.crouchPref?.7:0;c.cw+=(crouchT-c.cw)*Math.min(1,6*dt);
+    const ang=t?Math.atan2(t.x-c.x,t.z-c.z):(c.mh||c.head);const face=mv>0&&aim<.5?c.mh:ang;c.head=lerpAng(c.head,face,Math.min(1,8*dt));
+    c.y=c.roofY!==undefined?c.roofY:groundY(c.x,c.z);c.ph+=mv*dt*Math.PI/strideLen(Math.max(mv,.1));h.g.position.set(c.x,c.y,c.z);h.g.rotation.y=c.head;
+    c.aw+=(aim-c.aw)*Math.min(1,8*dt);const ty=t?nwTY(t):c.y+1.4,pitch=Math.atan2(ty-(c.y+1.45),Math.max(1,d));
+    poseHuman(h,{ph:c.ph,spd:mv,react:c.react,aim:c.aw,hold:1,pitch,crouch:c.cw,recoil:c.rec,look:t?angDiff(ang,c.head):0});c.rec=Math.max(0,c.rec-dt*6);
+    if(t)alignHand(h,t.x-c.x,ty-(c.y+1.45),t.z-c.z,c.aw>.4?c.aw:0);else alignHand(h,0,0,1,0);
+    if(t&&aim>.5&&c.aw>.7&&d<46&&state==='play'){c.shootT-=dt;if(c.shootT<=0){const ok=nwShoot(c,t,d);if(!ok){c.shootT=.5;}else{c.burst++;c.shootT=c.burst%3===0?R(.7,1.4):R(.16,.3);}}}}
+  nwEvents(dt);nwHouses(dt);
+  if(NW.q.length){const f=NW.q.shift();try{f();}catch(e){console.error('nw',e);}}}
+/* ---- 사건 ---- */
+function nwWalkSpot(){const sp=rnSpotNear(90,150,E=>E.cls<=3&&!E.alley,true);if(!sp)return null;const E=sp.E,q=sp.q,off=(E.hw||4)+(E.sw||2)*.5,s=Math.random()<.5?1:-1;return{x:q.x+q.uz*off*s,z:q.z-q.ux*off*s,ux:q.ux,uz:q.uz,nx:q.uz*s,nz:-q.ux*s,off,E};}
+function nwCallPolice(ev,n){for(let k=0;k<n;k++){const c=ncrSpawnCop({perp:{x:ev.x,z:ev.z}});if(!c)continue;c.npcTgt={isPt:1,x:ev.x,z:ev.z,h:0,v:0};c.npcInc={st:'chase'};c.nwEv=ev;ev.cars.push(c);}}
+function nwStartShootout(){const A=nwWalkSpot();if(!A)return false;const L=R(22,30),B={x:A.x+A.ux*L-A.nx*A.off*2,z:A.z+A.uz*L-A.nz*A.off*2};
+  if(!landAtXZ(B.x,B.z)||solidAt(B.x,B.z))return false;const ev={kind:'shoot',x:(A.x+B.x)/2,z:(A.z+B.z)/2,t:0,cars:[],grps:[{team:'g1',prov:false,m:[]},{team:'g2',prov:false,m:[]}],polT:R(9,14),done:0};
+  const put=(g,S,n)=>{for(let i=0;i<n;i++)NW.q.push(()=>{for(let k=0;k<8;k++){const x=S.x+R(-4,4),z=S.z+R(-4,4);if(solidAt(x,z))continue;g.m.push(nwMake(x,z,g.team,g,{leash:16}));break;}});};
+  put(ev.grps[0],A,RI(3,5));put(ev.grps[1],B,RI(3,5));NW.ev.push(ev);
+  if(Math.hypot(ev.x-P.x,ev.z-P.z)<220)notify(`총격전 발생! ${NW_NAME.g1}와 ${NW_NAME.g2}가 싸우고 있어요.`,3);return true;}
+function nwStartRampage(){const A=nwWalkSpot();if(!A)return false;const ev={kind:'ramp',x:A.x,z:A.z,t:0,cars:[],grps:[{team:'ramp',prov:true,m:[]}],polT:R(5,8),done:0};
+  NW.q.push(()=>{const c=nwMake(A.x,A.z,'ramp',ev.grps[0],{leash:-1,gun:'rifle'});ev.grps[0].m.push(c);});NW.ev.push(ev);
+  if(Math.hypot(ev.x-P.x,ev.z-P.z)<220)notify('무장 괴한이 거리에서 총을 쏘고 있어요! 경찰이 출동합니다.',3.2);return true;}
+function nwEvents(dt){NW.next-=dt;
+  if(NW.next<=0){NW.next=R(110,200);if(state==='play'&&!MS&&P.wanted<3&&!P.ac&&!P.inRoom&&!NW.ev.length&&NET.ready){const ty=chunkType(Math.floor(P.x/CH),Math.floor(P.z/CH)),rough=ty==='slum'||ty==='port';
+      const k=Math.random();if(k<(rough?.8:.65))nwStartShootout();else nwStartRampage();}}
+  for(let i=NW.ev.length-1;i>=0;i--){const ev=NW.ev[i];ev.t+=dt;
+    const alive=ev.grps.map(g=>g.m.filter(c=>!c.dead&&!c._gone).length),spawning=NW.q.length>0&&ev.t<3;
+    if(!ev.done&&ev.t>ev.polT&&!ev.polCalled){ev.polCalled=1;nwCallPolice(ev,ev.kind==='ramp'?2:RI(1,2));}
+    /* 경찰차 도착 → 내려서 대응 */for(const c of ev.cars){if(c._out||!cars.includes(c))continue;const d=Math.hypot(c.x-ev.x,c.z-ev.z);if(d<26&&c.npcInc.st!=='caught'){c.npcInc.st='caught';c.npcTgt={isPt:1,x:c.x+Math.sin(c.h)*7,z:c.z+Math.cos(c.h)*7,h:c.h,v:0};}
+      if(c.npcInc.st==='caught'&&Math.abs(c.v)<1.5){c._out=1;const s=Math.sin(c.h),co=Math.cos(c.h);if(!ev.pol)ev.pol={team:'pol',prov:false,m:[]};
+        for(const side of[1,-1]){try{const dr=makeDoor(c,side);if(dr)dr.rotation.y=-1.15*side;}catch(e){}const x=c.x+co*side*1.6,z=c.z-s*side*1.6;if(!solidAt(x,z)){const p=nwMake(x,z,'pol',ev.pol,{leash:-1,head:c.h});p.car=c;ev.pol.m.push(p);}}
+        if(Math.hypot(c.x-P.x,c.z-P.z)<120)say([['경찰',pick(['경찰이다! 무기 버려!','총 내려놔! 엎드려!','현장 도착, 대응 사격 허가!'])]]);}}
+    const hostileLeft=ev.kind==='ramp'?alive[0]:(alive[0]>0&&alive[1]>0?alive[0]+alive[1]:0);
+    if(!ev.done&&!spawning&&ev.t>4&&hostileLeft===0){ev.done=1;ev.endT=ev.t;
+      if(Math.hypot(ev.x-P.x,ev.z-P.z)<200)notify(ev.kind==='ramp'?'무장 괴한이 제압됐어요.':'총격전이 끝났어요.',2.2);
+      /* 남은 갱은 흩어져 도망 */for(const g of ev.grps)for(const c of g.m)if(!c.dead&&!c._gone){c.leash=-1;const a=Math.random()*6.283;c.walkTo={x:c.x+Math.sin(a)*80,z:c.z+Math.cos(a)*80};c.grp=null;c.team='flee';}
+      if(ev.pol)for(const p of ev.pol.m)if(!p.dead&&!p._gone&&p.car){p.walkTo={x:p.car.x,z:p.car.z};p.onArrive=nwRemove;}}
+    /* 정리: 끝나고 25초 뒤, 또는 너무 오래 */if(ev.done&&ev.t-ev.endT>25||ev.t>240||Math.hypot(ev.x-P.x,ev.z-P.z)>260&&ev.t>10){
+      for(const c of ev.cars)if(cars.includes(c)){c.nwEv=null;ncrRelease(c);}
+      if(ev.pol)for(const p of ev.pol.m)if(!p.dead&&Math.hypot(p.x-P.x,p.z-P.z)>60)nwRemove(p);else if(!p.dead){p.walkTo=p.car?{x:p.car.x,z:p.car.z}:null;p.onArrive=nwRemove;}
+      for(const g of ev.grps)for(const c of g.m)if(c.team==='flee'&&!c.dead&&Math.hypot(c.x-P.x,c.z-P.z)>60)nwRemove(c);
+      NW.ev.splice(i,1);}}}
+/* ---- 갱단 점거 건물 ---- */
+const GH_P={slum:.34,port:.2,sub:.07,mid:.05,hill:.06};
+function ghTagTex(name,col){const c=document.createElement('canvas');c.width=512;c.height=160;const g=c.getContext('2d');g.fillStyle='rgba(0,0,0,0)';g.fillRect(0,0,512,160);
+  g.font='bold 78px sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=14;g.strokeStyle='#0d0d0d';g.strokeText(name,256,84);g.fillStyle=col;g.fillText(name,256,84);
+  for(let i=0;i<14;i++){g.fillStyle=col;g.fillRect(40+Math.random()*430,110+Math.random()*30,3,8+Math.random()*24);}return new THREE.CanvasTexture(c);}
+function ghBuild(ch){if(ch._gh!==undefined)return;ch._gh=null;const ty=chunkType(ch.cx,ch.cz),p=GH_P[ty];if(!p||hash(ch.cx,ch.cz,521)>p||!ch.builds||!NET.ready)return;
+  const used=new Set((ch._sf||[]).map(m=>m.bb));const cand=[];
+  for(const b of ch.builds){if(used.has(b))continue;const w=b.x1-b.x0,dd=b.z1-b.z0;if(w<9||dd<9||w>45||dd>45||!b.h||b.h<4.4||b.h>18)continue;const cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2,nb=rnNearest(cx,cz,50,E=>!E.alley&&E.cls<=3);if(!nb)continue;
+    const dx=nb.px-cx,dz=nb.pz-cz,f=Math.abs(dx)*dd>=Math.abs(dz)*w?(dx<0?'w':'e'):(dz<0?'n':'s'),gap=f==='w'||f==='e'?Math.abs(dx)-w/2:Math.abs(dz)-dd/2;if(gap<3||gap>16)continue;
+    const fp=typeof sfFace==='function'?sfFace(ch,b,f):null;if(fp===false)continue;cand.push({b,f,fp,gap});}
+  if(!cand.length)return;const C=cand[Math.floor(hash(ch.cx,ch.cz,522)*cand.length)],{b,f,fp}=C,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
+  let mx,mz,nx=0,nz=0,ry=0;if(f==='w'){mx=b.x0;mz=cz;nx=-1;ry=-Math.PI/2;}else if(f==='e'){mx=b.x1;mz=cz;nx=1;ry=Math.PI/2;}else if(f==='n'){mx=cx;mz=b.z0;nz=-1;ry=Math.PI;}else{mx=cx;mz=b.z1;nz=1;ry=0;}
+  if(fp){if(nx){mx=fp.w;mz=fp.s;}else{mz=fp.w;mx=fp.s;}}
+  const col=hash(ch.cx,ch.cz,523)<.5?'g1':'g2',name=NW_NAME[col],tc=col==='g1'?'#d8262c':'#2e7bff',tx=-nz,tz=nx,P2=(o,s)=>[mx+nx*o+tx*s,mz+nz*o+tz*s];
+  const B=new Builder(),bx_=(o0,o1,s0,s1,y0,y1,c)=>{const a=P2(o0,s0),e=P2(o1,s1);B.box(Math.min(a[0],e[0]),y0,Math.min(a[1],e[1]),Math.max(a[0],e[0]),y1,Math.max(a[1],e[1]),c);};
+  /* 판자로 막은 1층 창문·쇠문 */for(const s of[-3.6,3.6]){bx_(.02,.14,s-1.5,s+1.5,.8,2.8,'#6b5a42');for(let y=1;y<2.8;y+=.45)bx_(.14,.2,s-1.6,s+1.6,y,y+.22,'#7d6a4e');}
+  bx_(.02,.16,-1,1,0,2.5,'#2c2f33');for(let y=.3;y<2.5;y+=.3)bx_(.16,.19,-1,1,y,y+.05,'#3c4045');
+  /* 방어벽: 팔레트·타이어·낡은 소파 */bx_(2.2,3,-5.5,-2.2,0,1.05,'#8a7656');bx_(2.2,3,2.2,5.5,0,1.05,'#8a7656');for(let k=0;k<3;k++)bx_(2.1,3.1,-5.6,-2.1,.25+k*.35,.32+k*.35,'#6e5c40');
+  for(const s of[6.6,7.4])bx_(1.6,2.6,s-.45,s+.45,0,.32,'#161616');bx_(4.2,5.2,-8,-5.6,0,.5,'#5a2a2a');bx_(4.9,5.2,-8,-5.6,.5,1.1,'#5a2a2a');
+  const m=B.mesh(matPlain,true,true);const grp=new THREE.Group();if(m)grp.add(m);
+  /* 불 피운 드럼통 */const fires=[];for(const s of[-1.8,1.8]){const p=P2(3.4,s);const dr=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.9,10),new THREE.MeshStandardMaterial({color:lin('#4a3a2c'),roughness:.8,metalness:.4}));dr.position.set(p[0],groundY(p[0],p[1])+.45,p[1]);grp.add(dr);
+    const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:flxTex(),color:0xff9a3a,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));fl.position.set(p[0],dr.position.y+.75,p[1]);fl.scale.set(1.3,1.6,1);grp.add(fl);fires.push(fl);}
+  /* 갱단 이름 낙서 */{const pl=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.6),new THREE.MeshBasicMaterial({map:ghTagTex(name,tc),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));const p=P2(.22,0);pl.position.set(p[0],3.3,p[1]);pl.rotation.y=ry;grp.add(pl);}
+  ch.group.add(grp);for(const s of[-3.85,3.85]){const a=P2(2.2,s-1.65),e=P2(3,s+1.65);ch.col.push({x0:Math.min(a[0],e[0]),z0:Math.min(a[1],e[1]),x1:Math.max(a[0],e[0]),z1:Math.max(a[1],e[1]),h:1.05});}
+  const ent=P2(6,0);const rec={key:ch.key,x:ent[0],z:ent[1],mx,mz,nx,nz,tx,tz,b,col,name,grp:{team:'gh',col,prov:false,m:[]},cleared:false,fires,warned:false,near:0,ch};
+  ch._gh=rec;NW.gh.set(ch.key,rec);}
+function ghSpawn(r){const n=RI(4,6),G=r.grp;G.m=[];G.prov=false;
+  for(let i=0;i<n;i++)NW.q.push(()=>{const s=R(-7,7),o=R(3.5,9),x=r.mx+r.nx*o+r.tx*s,z=r.mz+r.nz*o+r.tz*s;if(solidAt(x,z))return;G.m.push(nwMake(x,z,'gh',G,{leash:12,head:Math.atan2(r.nx,r.nz)}));});
+  if(r.b.h<=14)NW.q.push(()=>{const x=r.mx-r.nx*2,z=r.mz-r.nz*2;G.m.push(nwMake(x,z,'gh',G,{leash:0,roofY:r.b.h+.1,head:Math.atan2(r.nx,r.nz),gun:'rifle'}));});}
+function nwHouses(dt){NW.ghT-=dt;if(NW.ghT<=0){NW.ghT=1;const pcx=Math.floor(P.x/CH),pcz=Math.floor(P.z/CH);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const ch=chunks.get(ck(pcx+a,pcz+b));if(ch&&ch.group&&ch.builds&&ch.builds.length)try{ghBuild(ch);}catch(e){ch._gh=null;console.error('gh',e);}}}
+  for(const[k,r]of NW.gh){if(!chunks.has(k)||chunks.get(k)!==r.ch){for(const c of r.grp.m)nwRemove(c);NW.gh.delete(k);continue;}
+    const d=Math.hypot(r.x-P.x,r.z-P.z);
+    for(const f of r.fires)if(d<120){const k2=.85+.3*Math.sin(time*13+f.position.x)*Math.sin(time*7.7);f.scale.set(1.2*k2,1.6*k2,1);if(Math.random()<dt*6)emit(sparks,f.position.x+R(-.15,.15),f.position.y,f.position.z+R(-.15,.15),R(-.3,.3),R(1.5,3),R(-.3,.3),R(.3,.7),[1,.55,.15],-1);}
+    if(r.cleared)continue;
+    if(d<130&&!r.grp.m.length&&state==='play')ghSpawn(r);
+    if(d>190&&r.grp.m.length){for(const c of r.grp.m)if(!c.dead)nwRemove(c);r.grp.m=[];r.grp.prov=false;r.warned=false;}
+    if(!r.grp.m.length)continue;const alive=r.grp.m.filter(c=>!c.dead&&!c._gone).length;
+    if(!r.grp.prov){if(d<22&&!r.warned){r.warned=true;notify(`${r.name} 갱단 아지트예요. 더 가까이 가면 공격해요!`,2.6);try{say([[r.name,pick(['여긴 우리 구역이다. 꺼져.','더 오면 쏜다!','길 잘못 들었냐?'])]]);}catch(e){}}
+      if(d<11)r.near+=dt;else r.near=Math.max(0,r.near-dt);if(r.near>2.2||(time-P.lastShot<.3&&d<45))r.grp.prov=true;}
+    if(r.grp.prov&&alive===0&&!NW.q.length){r.cleared=true;const cash=RI(8,20)*100;P.money+=cash;notify(`${r.name} 아지트를 소탕했어요! +$${cash.toLocaleString()}`,3);try{tone(660,990,.25,.15);}catch(e){}}}}
+{const _ux=updateExtra;updateExtra=function(dt){_ux(dt);try{if(dt>0)nwTick(dt);}catch(e){console.error('nwTick',e);}};}
 
 requestAnimationFrame(frame);
 })();
