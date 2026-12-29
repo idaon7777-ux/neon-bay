@@ -4,3 +4,79 @@
 - 걷기·빠른 걷기·조깅·달리기: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, 09·16·35번 피험자), B. Hahne 의 BVH 변환본. 여러 걸음을 평균 내어 관절 값만 사용. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - 서 있기 동작: three.js 예제 Xbot.glb (Adobe Mixamo).
 - three.js (MIT)
+
+## v188 소리와 목소리
+- 효과음: [CC0-Public-Domain-Sounds](https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) 모음 (rubberduck, Kenney 등) — CC0 1.0
+- 효과음·배경 소리: [ESC-50](https://github.com/karolpiczak/ESC-50) 중 **개별 라이선스가 CC0인 클립만** 사용. 원본은 Freesound:
+  - 01-21 Footsteps, sneakers on gravel and leaves.wav — MentalSanityOff — http://www.freesound.org/people/MentalSanityOff/sounds/218304/
+  - glass-explosion_01.ogg — C_Rogers — http://www.freesound.org/people/C_Rogers/sounds/203371/
+  - glass-shattering_03.ogg — C_Rogers — http://www.freesound.org/people/C_Rogers/sounds/203373/
+  - 009.wav — gevaroy — http://www.freesound.org/people/gevaroy/sounds/173607/
+  - Door Knock - with urgency.wav — FreqMan — http://www.freesound.org/people/FreqMan/sounds/144510/
+  - Knocking on a Door — thecluegeek — http://www.freesound.org/people/thecluegeek/sounds/140841/
+  - door hinge squeak creak o,c.aiff — kyles — http://www.freesound.org/people/kyles/sounds/51805/
+  - Water_Drink.wav — Q.K. — http://www.freesound.org/people/Q.K./sounds/56270/
+  - gulps.wav — SGAK — http://www.freesound.org/people/SGAK/sounds/87565/
+  - Soda Can Open.aif — timgormly — http://www.freesound.org/people/timgormly/sounds/144031/
+  - open_can.wav — fuzzpapi — http://www.freesound.org/people/fuzzpapi/sounds/147343/
+  - Pouring Into Glass.wav — Swoboman87 — http://www.freesound.org/people/Swoboman87/sounds/108451/
+  - Flush1.wav — Konamiuss — http://www.freesound.org/people/Konamiuss/sounds/28005/
+  - typing_soft.wav — beckmen — http://www.freesound.org/people/beckmen/sounds/79711/
+  - Snoring — Erik Pritzens — http://www.freesound.org/people/Erik%20Pritzens/sounds/151557/
+  - old alarm clock ringing — tuberatanka — http://www.freesound.org/people/tuberatanka/sounds/102435/
+  - cough.wav — Sempoo — http://www.freesound.org/people/Sempoo/sounds/123896/
+  - Male sick cough — tgfcoder — http://www.freesound.org/people/tgfcoder/sounds/146873/
+  - Cough — pikachu09 — http://www.freesound.org/people/pikachu09/sounds/204604/
+  - Laughing Man — scottemoil — http://www.freesound.org/people/scottemoil/sounds/263775/
+  - laugh5_woman.wav — sagetyrtle — http://www.freesound.org/people/sagetyrtle/sounds/72695/
+  - laughter.wav — sagetyrtle — http://www.freesound.org/people/sagetyrtle/sounds/33658/
+  - Laughing Man — scottemoil — http://www.freesound.org/people/scottemoil/sounds/263775/
+  - Sneeze.wav — transitking — http://www.freesound.org/people/transitking/sounds/59324/
+  - Mark sneezing.wav — Electron John — http://www.freesound.org/people/Electron%20John/sounds/82538/
+  - Female Sneeze — domvoice — http://www.freesound.org/people/domvoice/sounds/150231/
+  - Crying newborn baby child 3.WAV — the_yura — http://www.freesound.org/people/the_yura/sounds/211527/
+  - Clapping, Medium Audience, slow to fast.wav — issalcake — http://www.freesound.org/people/issalcake/sounds/115920/
+  - 3_Breath sport.wav — mariiao2 — http://www.freesound.org/people/mariiao2/sounds/238492/
+  - rose_bark.wav — nfrae — http://www.freesound.org/people/nfrae/sounds/100032/
+  - Dog Bark 4.wav — esperri — http://www.freesound.org/people/esperri/sounds/118964/
+  - Dog Barking — Jace — http://www.freesound.org/people/Jace/sounds/155312/
+  - Blaffende hond2.wav — zeshoog — http://www.freesound.org/people/zeshoog/sounds/59513/
+  - cat meow — tuberatanka — http://www.freesound.org/people/tuberatanka/sounds/110011/
+  - 02 Cat Miauing — aminut — http://www.freesound.org/people/aminut/sounds/177614/
+  - crow 1 — pepv — http://www.freesound.org/people/pepv/sounds/188287/
+  - crow.wav — nigelcoop — http://www.freesound.org/people/nigelcoop/sounds/75162/
+  - rooster.wav — bob58 — http://www.freesound.org/people/bob58/sounds/164859/
+  - thunderstorm.wav — raoul_slayer — http://www.freesound.org/people/raoul_slayer/sounds/101296/
+  - thunderstorm.wav — raoul_slayer — http://www.freesound.org/people/raoul_slayer/sounds/101296/
+  - Church bells.wav — Ohrwurm — http://www.freesound.org/people/Ohrwurm/sounds/87936/
+  - 110703_17 car horn.WAV — toiletrolltube — http://www.freesound.org/people/toiletrolltube/sounds/175845/
+  - car-horn.wav — krissyeliot — http://www.freesound.org/people/krissyeliot/sounds/125520/
+  - car sharp horn.wav — cognito perceptu — http://www.freesound.org/people/cognito%20perceptu/sounds/17124/
+  - honk2.mp3 — genel — http://www.freesound.org/people/genel/sounds/178402/
+  - car horn 2 - 11.4.11.wav — toiletrolltube — http://www.freesound.org/people/toiletrolltube/sounds/179866/
+  - car horn 2 - 26.3.11.wav — toiletrolltube — http://www.freesound.org/people/toiletrolltube/sounds/179865/
+  - engine_idle_loop.wav — ReadeOnly — http://www.freesound.org/people/ReadeOnly/sounds/186935/
+  - engine3_idle_loop.wav — ReadeOnly — http://www.freesound.org/people/ReadeOnly/sounds/186940/
+  - engine2_idle_loop2.wav — ReadeOnly — http://www.freesound.org/people/ReadeOnly/sounds/186936/
+  - Diesel-drive.wav — fastson — http://www.freesound.org/people/fastson/sounds/243783/
+  - Motorbike Idling.wav — lmbubec — http://www.freesound.org/people/lmbubec/sounds/119455/
+  - 120218_01 car horn (2).wav — toiletrolltube — http://www.freesound.org/people/toiletrolltube/sounds/175855/
+  - police3.wav — guitarguy1985 — http://www.freesound.org/people/guitarguy1985/sounds/70939/
+  - Whelen WPS-3016 Siren.mp3 — 2887679652 — http://www.freesound.org/people/2887679652/sounds/133989/
+  - helicopter1.wav — dwareing — http://www.freesound.org/people/dwareing/sounds/181071/
+  - helicopter.wav — soundingoffagain — http://www.freesound.org/people/soundingoffagain/sounds/150979/
+  - ps_flighby_highgain_01.wav — laribum — http://www.freesound.org/people/laribum/sounds/215449/
+  - Airliner Flyby.wav — mffm — http://www.freesound.org/people/mffm/sounds/235956/
+  - VHCL_S_Airplane_Prop_001.wav — conleec — http://www.freesound.org/people/conleec/sounds/193767/
+  - rain.ogg — thammo — http://www.freesound.org/people/thammo/sounds/54958/
+  - Rain over a car — Sam80 — http://www.freesound.org/people/Sam80/sounds/140774/
+  - roaring wind.aiff — klangfabrik — http://www.freesound.org/people/klangfabrik/sounds/117773/
+  - 8am.wav — jareilly — http://www.freesound.org/people/jareilly/sounds/204618/
+  - general birdsong.wav — keweldog — http://www.freesound.org/people/keweldog/sounds/223127/
+  - Evening_crickets.wav — adneonlux — http://www.freesound.org/people/adneonlux/sounds/195707/
+  - descendo_reboucas_dia_sol_130606_01.WAV — sonoplastico — http://www.freesound.org/people/sonoplastico/sounds/191015/
+  - Shanghai Nanjing Road 20100606_02.mp3 — Unice.ys — http://www.freesound.org/people/Unice.ys/sounds/100648/
+  - Burning Fire — Vurca — http://www.freesound.org/people/Vurca/sounds/189212/
+  - Between two wagons on a train in Argentina — felix.blume — http://www.freesound.org/people/felix.blume/sounds/165791/
+  - alarm clock.aif — hookhead — http://www.freesound.org/people/hookhead/sounds/13613/
+- 목소리: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) 음성 합성 (Apache-2.0), 발음 사전 [misaki](https://github.com/hexgrad/misaki) — 실제 인물의 목소리가 아닌 합성 음성
