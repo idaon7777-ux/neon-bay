@@ -82,3 +82,5 @@
 - 목소리: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) 음성 합성 (Apache-2.0), 발음 사전 [misaki](https://github.com/hexgrad/misaki) — 실제 인물의 목소리가 아닌 합성 음성
 - v190 비명·신음·기합: 같은 CC0 모음의 MMRetroArcadeSoundsPack(Vocal), Warfork CC0 에셋(players) — 실제 사람 녹음, CC0 1.0
 - v190 시동 소리: ESC-50의 CC0 엔진 클립과 rubberduck 기계음을 합쳐 제작
+- v192 총소리: [The Free Firearm Sound Library](https://github.com/buddingmonkey/FreeFirearmsSFXLibrary) — Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney — CC0. 장전·펌프 소리는 같은 라이브러리와 OpenGameArt CC0 녹음을 편집한 [Shreveport-Zombie](https://github.com/YandereWizard/Shreveport-Zombie), [smokeem](https://github.com/mrellcrane/smokeem)의 파일
+- v192 엔진(회전수별)·시동·타이어·충돌·문·발소리: [ow-game1](https://github.com/sebastienguillon/ow-game1) 프로젝트가 편집한 CC0/퍼블릭 도메인 녹음 (Freesound CC0, USC·Sunset Editorial Red Library / SSE Library — Internet Archive, Fantozzi's Footsteps — OpenGameArt). 자세한 원본 목록은 해당 저장소 docs/CREDITS.md
