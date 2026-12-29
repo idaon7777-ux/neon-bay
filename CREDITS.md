@@ -80,3 +80,5 @@
   - Between two wagons on a train in Argentina — felix.blume — http://www.freesound.org/people/felix.blume/sounds/165791/
   - alarm clock.aif — hookhead — http://www.freesound.org/people/hookhead/sounds/13613/
 - 목소리: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) 음성 합성 (Apache-2.0), 발음 사전 [misaki](https://github.com/hexgrad/misaki) — 실제 인물의 목소리가 아닌 합성 음성
+- v190 비명·신음·기합: 같은 CC0 모음의 MMRetroArcadeSoundsPack(Vocal), Warfork CC0 에셋(players) — 실제 사람 녹음, CC0 1.0
+- v190 시동 소리: ESC-50의 CC0 엔진 클립과 rubberduck 기계음을 합쳐 제작
