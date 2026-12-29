@@ -2321,7 +2321,7 @@ function updateExtra(dt){
     if(P.car&&!P.car.flat){const c=P.car,r=q.rect;if(c.x>r.x0-1&&c.x<r.x1+1&&c.z>r.z0-1&&c.z<r.z1+1){c.flat=true;burst(c.x,.4,c.z,16,SPK,5);noise(800,.4,.5);notify('타이어가 펑크났어요! 정비소에서 수리하세요.',3);}}
     if(q.t<=0||Math.hypot(q.m.position.x-P.x,q.m.position.z-P.z)>260){scene.remove(q.m);spikes.splice(i,1);}}
   if(P.chapter<CHAPTERS.length&&P.money>=CHAPTERS[P.chapter].g){P.chapter++;showChapter(P.chapter,false);saveGame(true);}
-  for(const c of cars){if(c.beam)c.beam.visible=(NIGHT>.12&&!c.dead&&!!(c.driver||c.chase||c.leave))||(c.alarmT>0&&Math.floor(time*4)%2===0);
+  for(const c of cars){if(c.beam)c.beam.visible=(NIGHT>.12&&!c.dead&&!c.beamBroke&&!!(c.driver||c.chase||c.leave))||(c.alarmT>0&&Math.floor(time*4)%2===0);
     if(c.alarmT>0){const o=c.alarmT;c.alarmT-=dt;if(Math.hypot(c.x-P.x,c.z-P.z)<70&&Math.floor(o*2.2)!==Math.floor(c.alarmT*2.2))tone(440,420,.22,.07);}}
   if(P.car&&NIGHT>.1){const c=P.car,s=Math.sin(c.h),co=Math.cos(c.h);spot.position.set(c.x+s*2.2,c.y+.9,c.z+co*2.2);spot.target.position.set(c.x+s*20,0,c.z+co*20);spot.intensity=NIGHT*5;}else spot.intensity=0;
   wpBeam.visible=!!P.waypoint;if(P.waypoint){wpBeam.position.set(P.waypoint.x,60,P.waypoint.z);if(Math.hypot(P.x-P.waypoint.x,P.z-P.waypoint.z)<14){removePin(P.waypoint);notify(P.waypoint?'도착! 다음 핀으로 안내해요.':'목적지에 도착했어요.',1.8);}}
@@ -14987,6 +14987,15 @@ function dentHit(c,dmg,dvx,dvz){const dv=Math.hypot(dvx,dvz);const ch=Math.cos(c
 {const _cc=carCollisions;carCollisions=function(){const before=new Map();for(const c of cars)before.set(c,c.hp);const r=_cc.apply(this,arguments);
   try{const now=performance.now();for(const a of cars){if(a.hp<before.get(a)-.5){let best=null,bd=9;for(const b of cars){if(b===a)continue;const d=Math.hypot(b.x-a.x,b.z-a.z);if(d<bd){bd=d;best=b;}}if(best)a._lastHit={x:best.x,z:best.z,t:now};}}}catch(e){}return r;};}
 {const _u=updateV28;updateV28=function(dt){_u(dt);try{dentTick(dt);}catch(e){}};}
+/* v179: 문 열림(문짝 구멍 모양)·먼 거리 저해상도 모델로 바꾸는 코드가 원래 차체로 되돌리면서 찌그러진 차체가 사라지던 버그 → 원래 차체로 돌아갈 땐 찌그러진 차체로 */
+{const _ad=applyDoorCut;applyDoorCut=function(c){const r=_ad.apply(this,arguments);try{const D=c._dent;if(D&&D.total>0){const g0=CARGEO[c.kind];for(const p of D.parts){if(p.m.geometry===g0.body||p.m.geometry===g0.trim||p.m.geometry===g0.lob||p.m.geometry===g0.lot){p.m.geometry=p.g;}}}}catch(e){}return r;};}
+/* 거리에 따라 고/저해상도 차체로 바꾸는 코드(carNear)도 같은 문제 → 가까울 땐 찌그러진 차체 유지 */
+function dentRestore(c){const D=c&&c._dent;if(!D||!(D.total>0))return;const g0=CARGEO[c.kind];for(const p of D.parts){const G=p.m.geometry;if(G===g0.body||G===g0.trim||(c.g.userData.near!==false&&(G===g0.lob||G===g0.lot)))p.m.geometry=p.g;}}
+{const _dp=dentPrep;dentPrep=function(c){const D=_dp.apply(this,arguments);try{c.g.userData._car=c;const u=c.g.userData;for(const p of D.parts){if(u.bm===p.m||u.tm===p.m){}}}catch(e){}return D;};}
+{const _cn=carNear;carNear=function(g,on){const r=_cn.apply(this,arguments);try{const c=g.userData._car;if(c&&on)dentRestore(c);}catch(e){}return r;};}
+/* 깨진 헤드라이트가 거리 전환 때 다시 켜지지 않게 */
+function dentLampHide(c){const D=c._dent;if(!D||!c._lampBroke)return;const L=D.bb.max.z-D.bb.min.z;c.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive&&o!==c.body&&o.position.z>L*.3&&(o.material.emissiveIntensity||0)>0)o.visible=false;});}
+{const _cn=carNear;carNear=function(g,on){const r=_cn.apply(this,arguments);try{const c=g.userData._car;if(c)dentLampHide(c);}catch(e){}return r;};}
 /* ---------- v173: 1인칭 운전석·조종석 새로 — 차 실제 보닛이 보이고, 실내는 따로 그려 잘리거나 겹치지 않음 (차·버스·헬기·전투기) ---------- */
 /* 실내는 따로 그린다: 바깥 세상을 그린 다음 깊이를 지우고 운전석만 덧그림 → 앞유리·기둥이 바깥 물체와 겹치거나 잘려 보이지 않음 */
 var CK={S:null,C:null,on:false,kind:null,veh:null,sets:{},sun:null,amb:null,gauge:null,gT:0,qv:new THREE.Quaternion(),qi:new THREE.Quaternion(),tq:new THREE.Quaternion(),hiddenAir:null};
