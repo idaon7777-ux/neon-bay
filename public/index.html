@@ -15666,6 +15666,105 @@ rkScope=function(g,cx,cy,homing){const S=Math.min(RK.w,RK.h),f=rkFocal(),mil=f/1
   {const x0=cx-W*.44,x1=cx-W*.08,by=cy+H*.36,ranges=[200,300,400,600,800,1000];g.strokeStyle=dim;g.fillStyle=dim;g.beginPath();g.moveTo(x0,by);g.lineTo(x1,by);g.stroke();g.beginPath();
     ranges.forEach((r,i)=>{const x=x0+(x1-x0)*i/(ranges.length-1),hp=Math.min(H*.3,2.7/r*f);i?g.lineTo(x,by-hp):g.moveTo(x,by-hp);});g.stroke();g.font='600 10px system-ui';ranges.forEach((r,i)=>{const x=x0+(x1-x0)*i/(ranges.length-1);g.fillText(String(r/100),x,by+9);});}
   g.shadowBlur=0;g.restore();};
+/* ---------- v179: 개발자 콘솔이 더 잘 알아듣게 ----------
+   · 켜기/끄기는 다른 명령보다 먼저 판단 (예전엔 "무한탄약 꺼"가 '약' 때문에 진통제를 줬음)
+   · 끄는 말 폭넓게: 꺼/끄/꺼라/끄셈/해제/그만/안 해/하지 마/없애/풀어/비활성/off/중지/취소/원래대로/돌려놔 …
+   · 오타·띄어쓰기 보정: 쫒→쫓, "슈퍼 점프", "핵 주먹" …
+   · 새 기능: 슈퍼점프(다음 점프부터 아주 높이) · 핵주먹(때리면 펑! 터지며 날아감)
+   · "쫓아오는 경찰 (다) 폭파/터뜨려/날려" → 나를 쫓는 경찰차·경찰 헬기·경찰관만. 주변 일반 차는 건드리지 않음 */
+function nlNorm(raw){return ' '+String(raw).toLowerCase().replace(/쫒/g,'쫓').replace(/따라 ?오는/g,'쫓아오는').replace(/[!?.~]+/g,' ').replace(/\s+/g,' ').trim()+' ';}
+const NL_OFF=/(꺼|끄|끔|끄셈|꺼라|off|오프|해제|그만|멈춰|멈추|중지|취소|비활성|없애|없어|풀어|풀기|안 ?해|안 ?할|하지 ?마|하지마|말아|싫어|빼|원래 ?대로|원래로|돌려|되돌|disable|stop)/;
+const NL_ONX=/(켜|켜줘|on|온|활성|해 ?줘|해줘|하게|되게|모드|시작|넣어|줘|enable)/;
+function nlToggle(s,cur){if(NL_OFF.test(s))return false;if(NL_ONX.test(s))return true;return !cur;}
+const NL_FLAGS=[
+  {k:'god',n:'무적',re:/(무적|안 ?죽|죽지 ?않|불사|갓 ?모드|god|데미지 ?안|피해 ?안|무敵)/},
+  {k:'inf',n:'무한 탄약',re:/(무한 ?(탄|총알|탄약|장전)|탄약 ?무한|총알 ?무한|재장전 ?없|ammo)/},
+  {k:'fly',n:'맨몸 비행',re:/(맨몸 ?(비행|날기)|날기|날아다니|비행 ?모드|슈퍼맨|fly|공중 ?부양|하늘을 ?날)/,ex:v=>{if(v){if(P.car)try{toggleCar();}catch(e){}P.vy=0;P.grounded=false;}}},
+  {k:'sjump',n:'슈퍼점프',re:/(슈퍼 ?점프|높이 ?뛰|높게 ?뛰|높이 ?점프|하이 ?점프|super ?jump|점프 ?(높|세게|크게|강하게))/},
+  {k:'nuke',n:'핵주먹',re:/(핵 ?주먹|폭발 ?주먹|펀치 ?폭발|주먹 ?(폭발|터지|핵)|원펀|one ?punch|때리면 ?(터|날아|폭발))/}];
+function nlCheat(s){for(const F of NL_FLAGS){if(!F.re.test(s))continue;if(F.k==='fly'&&/(날씨|비행기|비행장|헬기|전투기)/.test(s))continue;
+    const v=nlToggle(s,!!DEV[F.k]);DEV[F.k]=v;if(F.ex)F.ex(v);
+    const tip=F.k==='sjump'&&v?' — 다음 점프부터 아주 높이 뛰어요 (떨어져도 안 다쳐요)':F.k==='nuke'&&v?' — 주먹으로 때리면 펑 터지면서 날아가요':'';return F.n+' '+(v?'켜짐':'꺼짐')+tip;}
+  return null;}
+/* 나를 쫓는 경찰만 */
+function nlChasers(){const out=[];for(const c of cars)if(!c.dead&&c!==P.car&&c.police&&(c.chase||(P.wanted>0&&c.driver==='npc'&&Math.hypot(c.x-P.x,c.z-P.z)<260)))out.push(c);return out;}
+function nlPolice(s){const pol=/(경찰|짭새|순찰|폴리스|police|cop)/.test(s),boom=/(폭파|폭발|터뜨|터트|터지게|날려|박살|부숴|불 ?태|폭탄|펑)/.test(s);
+  if(!pol||!boom)return null;const onlyCars=/(경찰차|순찰차)/.test(s)&&!/(경찰관|사람|다|모두|전부)/.test(s);let kc=0,kp=0,kh=0;
+  for(const c of nlChasers()){try{explode(c,false);kc++;}catch(e){}}
+  if(!onlyCars){for(const c of cops){if(c.dead||c.gang||c.mil)continue;if(Math.hypot(c.x-P.x,c.z-P.z)>260)continue;try{bigBoom(c.x,(c.y||0)+1,c.z,.55);}catch(e){}c.dead=true;c.deadT=0;const a=Math.atan2(c.x-P.x,c.z-P.z);c.vx=Math.sin(a)*9;c.vz=Math.cos(a)*9;c.fallDir=1;kp++;}
+    try{if(heli&&!heli.dead){heliCrash(false);kh++;}}catch(e){}}
+  return`나를 쫓는 경찰만 폭파: 경찰차 ${kc}대`+(onlyCars?'':` · 경찰관 ${kp}명`+(kh?' · 경찰 헬기 1대':''))+' (일반 차는 그대로)';}
+{const _one=nlOne;nlOne=function(raw){const s=nlNorm(raw);
+  const a=nlCheat(s);if(a)return a;
+  const b=nlPolice(s);if(b)return b;
+  /* "경찰차 터뜨려"는 일반 차 말고 경찰차만 */if(/(경찰차|순찰차)/.test(s)&&/(없애|지워|제거|사라)/.test(s)){let k=0;for(const c of nlChasers()){const i=cars.indexOf(c);if(i>=0){removeCar(i);k++;}}return`쫓아오던 경찰차 ${k}대 없앰`;}
+  return _one(raw.replace(/쫒/g,'쫓'));};}
+/* 슈퍼점프: 점프 순간 위로 아주 세게 + 떨어져도 안 다침 */
+{const _up=updatePlayer;updatePlayer=function(dt){if(DEV.sjump&&DEV.owner&&!P.car&&!P.ac&&P.vy>8.3&&P.vy<8.5){P.vy=45;P._sjT=time;try{tone(300,900,.25,.08);}catch(e){}for(let i=0;i<10;i++)puff(P.x,P.y+.1,P.z,.8);}P._inUP=true;try{return _up.apply(this,arguments);}finally{P._inUP=false;}};}
+/* 슈퍼점프 착지 충격(낙하 피해)은 무시 — 낙하 피해는 플레이어 이동 처리 중에만 생김 */{const _h=hurt;hurt=function(n){if(DEV.sjump&&P._inUP&&P._sjT&&time-P._sjT<12)return;return _h(n);};}
+/* 핵주먹 */
+{const _lp=landPunch;landPunch=function(tg,D,k,hx,hz){const r=_lp.apply(this,arguments);try{if(DEV.nuke&&DEV.owner&&tg){const x=tg.x,z=tg.z,y=(tg.y||groundY(x,z));bigBoom(x+hx*.6,y+1,z+hz*.6,1);shake=Math.max(shake,.6);
+    for(const arr of[peds,cops])for(const p of arr){if(p.dead&&p!==tg)continue;const d=Math.hypot(p.x-x,p.z-z);if(d>6)continue;const f=p===tg?1:Math.max(.3,1-d/6),ax=p===tg?hx:(p.x-P.x)/(Math.hypot(p.x-P.x,p.z-P.z)||1),az=p===tg?hz:(p.z-P.z)/(Math.hypot(p.x-P.x,p.z-P.z)||1);
+      if(arr===peds){if(!p.dead)killPed(p,ax*6,az*6,true);try{launchPed(p,ax*26*f,az*26*f,10+10*f);}catch(e){}}
+      else{if(!p.gang&&!p.nw)try{addWanted(0,'경찰관을 날려버렸어요!',Math.max(3,P.wanted));}catch(e){}p.hp=0;p.dead=true;p.deadT=0;p.vx=ax*16*f;p.vz=az*16*f;p.fallDir=1;}}
+    for(const c of cars){if(c===P.car||c.dead)continue;const d=Math.hypot(c.x-x,c.z-z);if(d<5){c.hp-=35;c.v+=8;}}}}catch(e){}return r;};}
+/* ---------- v179: 조준경을 발사기 모델에 진짜로 붙임 ----------
+   조준경 하우징(속이 뚫린 네모 통)을 발사기 3D 모델 일부로 만들고, 조준하면 눈이 그 접안부 바로 뒤에 옴.
+   → 화면 가운데에 네모난 조준경 통이 보이고, 그 오른쪽에 붙은 브래킷·발사관이 한 몸으로 보임.
+   눈금은 그 조준경 앞 구멍(실제로 3D에서 화면에 비친 위치)을 계산해서 그 안에만 그림. */
+function sightHollow(b,cx,cy,z0,z1,w,h,t,col){const zc=(z0+z1)/2,d=z1-z0;b.box(w+2*t,t,d,cx,cy+h/2+t/2,zc,col).box(w+2*t,t,d,cx,cy-h/2-t/2,zc,col).box(t,h,d,cx-w/2-t/2,cy,zc,col).box(t,h,d,cx+w/2+t/2,cy,zc,col);}
+function geoRPG2(){const b=GB(),C=GC;
+  /* 발사관 (원래 RPG-7 모양 그대로) */
+  b.tz(.04,.9,0,.06,.15,C.od,16).tz(.046,.06,0,.06,.6,C.od,16).tz(.05,.12,0,.06,-.33,C.od,16,.04).tz(.036,.004,0,.06,-.39,'#000',14);
+  b.tz(.045,.16,0,.06,.72,C.od,14).tz(.045,.2,0,.06,.9,C.od,14,0).tz(.04,.03,0,.06,.66,C.blk,14);rep_(6,i=>b.box(.003,.03,.08,Math.cos(i*1.05)*.04,.06+Math.sin(i*1.05)*.04,.62,C.blk));
+  b.box(.03,.1,.04,0,-.03,.05,C.wood,.25).box(.03,.1,.04,0,-.03,.25,C.wood,.1).torus(.02,.004,Math.PI*1.1,0,.0,.09,C.blk,0,Math.PI/2,Math.PI*.95);
+  rep_(4,i=>b.torus(.042,.004,Math.PI*2,0,.06,-.2+i*.18,C.blk));
+  /* PGO-7 광학 조준경: 발사관 왼쪽 위, 속이 뚫린 네모 통 + 고무 눈받이 + 발사관에 고정하는 브래킷 */
+  const S=RPG_SIGHT;sightHollow(b,S.x,S.y,S.z0,S.z1,S.w,S.h,.011,'#2b2f27');sightHollow(b,S.x,S.y,S.z0-.018,S.z0,S.w+.008,S.h+.008,.009,'#0e0f0d');
+  b.box(.006,.006,.012,S.x+S.w/2+.014,S.y+.01,S.z1-.03,'#55584f').box(.012,.012,.02,S.x,S.y+S.h/2+.017,S.z0+.06,'#3a3d36');
+  b.box(.04,.026,.09,S.x-S.w/2-.028,S.y-.022,(S.z0+S.z1)/2,'#23261f').box(.012,.07,.1,.043,.085,(S.z0+S.z1)/2,'#1d201a');
+  return b.done();}
+const RPG_SIGHT={x:.088,y:.13,z0:.245,z1:.29,w:.046,h:.038};
+const JAV_SIGHT={x:.195,y:.085,z0:.02,z1:.075,w:.084,h:.056};
+function geoJav2(){const b=GB(),C=GC,OD='#5b6646',OD2='#4a5438',DK='#2b3125';
+  b.tz(.066,1.02,0,.06,.2,OD,18).tz(.082,.14,0,.06,.74,OD2,18).tz(.082,.16,0,.06,-.36,OD2,18).tz(.07,.01,0,.06,.815,'#1a1c18',16).tz(.07,.01,0,.06,-.445,'#1a1c18',16);
+  rep_(3,i=>b.torus(.068,.005,Math.PI*2,0,.06,-.15+i*.3,DK));b.box(.03,.05,.02,0,-.02,.5,DK).box(.03,.05,.02,0,-.02,-.12,DK);
+  /* CLU: 속이 뚫린 네모 화면 통 + 고무 눈받이 + 위쪽 장치 상자 + 손잡이 + 발사관에 물린 브래킷 */
+  const S=JAV_SIGHT;sightHollow(b,S.x,S.y,S.z0,S.z1,S.w,S.h,.02,DK);sightHollow(b,S.x,S.y,S.z0-.022,S.z0,S.w+.012,S.h+.012,.012,'#0e0f0d');
+  b.box(S.w+.04,.045,.2,S.x,S.y+S.h/2+.042,S.z0+.07,'#22271d');rep_(4,i=>b.box(.012,.008,.012,S.x-.03+i*.02,S.y+S.h/2+.058,S.z0+.03,'#7d8a62'));
+  b.box(.02,.07,.03,S.x-S.w/2-.03,S.y-.05,S.z0+.06,DK).box(.02,.07,.03,S.x+S.w/2+.03,S.y-.06,S.z0+.06,DK);
+  {const xe=S.x-S.w/2-.02,xt=.06;b.box(xe-xt+.01,.05,.16,(xe+xt)/2,S.y-.015,(S.z0+S.z1)/2+.03,'#14160f');}
+  return b.done();}
+{try{GUN.rpg.g=geoRPG2();GUN.jav.g=geoJav2();}catch(e){console.error('sight geo',e);}}
+/* 화면에 보이는 총기 모델도 새 모양으로 */
+function sightGeoSync(){try{const k=P.cur;if((k==='rpg'||k==='jav')&&vmGun&&vmGun.geometry!==GUN[k].g)vmGun.geometry=GUN[k].g;if((k==='rpg'||k==='jav')&&typeof handGun!=='undefined'&&handGun&&handGun.geometry&&handGun.geometry!==GUN[k].g)handGun.geometry=GUN[k].g;}catch(e){}}
+/* (총 모델은 화면에서 좌우가 뒤집혀 보이므로 조준경을 모델의 +x 쪽에 둬야 화면상 발사관 왼쪽에 붙음) */
+/* 조준: 눈이 접안부(고무 눈받이 뒤) 바로 뒤에 오게 위치를 정확히 계산 */
+const SG={v:new THREE.Vector3(),q:new THREE.Quaternion(),rect:null};
+{const _uc=updateCamera;updateCamera=function(dt){const r=_uc.apply(this,arguments);SG.rect=null;try{sightGeoSync();if(P.ads&&RPGW[P.cur]&&!P.car&&vm.visible){const S=P.cur==='jav'?JAV_SIGHT:RPG_SIGHT,k=P.cur==='jav'?1.3:1.4,d=P.cur==='jav'?.22:.2;
+    vm.scale.setScalar(k);/* 발사관 끝이 조준경 창 안으로 비쳐 보이지 않게 아주 살짝 바깥으로 틂 (보이는 모습만; 로켓은 화면 가운데로 날아감) */vm.rotation.set(0,window.__ry!==undefined?window.__ry:(P.cur==='jav'?-.11:-.09),0);vm.updateMatrix();vmGun.updateMatrix();
+    /* 접안부 중심(모델 좌표) → vm 좌표 */SG.v.set(S.x,S.y,S.z0-.02).applyMatrix4(vmGun.matrix);SG.v.multiplyScalar(k).applyQuaternion(vm.quaternion);vm.position.set(-SG.v.x,-SG.v.y,-d-SG.v.z+recoil*.03);
+    for(const c of vm.children)if(c!==vmGun&&c.visible){c.visible=false;LCH_HID.push(c);}if(ADSDOT)ADSDOT.style.display='none';
+    /* 앞쪽 구멍이 화면 어디에 비치는지 */camera.updateMatrixWorld(true);vm.updateMatrixWorld(true);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for(const[a,b2]of[[-1,-1],[1,-1],[1,1],[-1,1]]){SG.v.set(S.x+a*S.w/2,S.y+b2*S.h/2,S.z1);vmGun.localToWorld(SG.v);SG.v.project(camera);const sx=(SG.v.x*.5+.5)*innerWidth,sy=(-SG.v.y*.5+.5)*innerHeight;x0=Math.min(x0,sx);y0=Math.min(y0,sy);x1=Math.max(x1,sx);y1=Math.max(y1,sy);}
+    SG.rect=[x0,y0,x1,y1];}}catch(e){}return r;};}
+/* 눈금: 3D 조준경 구멍 안에만 */
+rkScope=function(g,cx0,cy0,homing){const Rr=SG.rect;if(!Rr)return;const[x0,y0,x1,y1]=Rr,W=x1-x0,H=y1-y0,cx=cx0,cy=cy0,/* 조준점은 실제로 로켓이 가는 화면 정중앙 */f=rkFocal(),mil=f/1000,nt=typeof NIGHT==='number'?NIGHT:0,lit=nt>.45;
+  g.save();g.beginPath();g.rect(x0,y0,W,H);g.clip();
+  if(homing){g.fillStyle='rgba(40,90,50,.16)';g.fillRect(x0,y0,W,H);for(let y=y0;y<y1;y+=3){g.fillStyle='rgba(0,0,0,.05)';g.fillRect(x0,y,W,1);}
+    const ink='rgba(150,255,170,.95)';g.strokeStyle=ink;g.fillStyle=ink;g.lineWidth=1.6;g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=2;const a=Math.min(W,H)*.09;
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){g.beginPath();g.moveTo(cx+dx*a*.45,cy+dy*a*.45);g.lineTo(cx+dx*a*1.6,cy+dy*a*1.6);g.stroke();}
+    const m=Math.min(W,H)*.1;for(const[sx,sy]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const bx=W/2-8,by=H/2-8;g.beginPath();g.moveTo(cx+sx*bx,cy+sy*(by-m));g.lineTo(cx+sx*bx,cy+sy*by);g.lineTo(cx+sx*(bx-m),cy+sy*by);g.stroke();}
+    const fs=Math.max(9,Math.min(13,H*.07));g.font=`700 ${fs}px ui-monospace,monospace`;g.textAlign='left';g.textBaseline='top';g.fillText(lit?'WFOV NIGHT':'WFOV DAY',x0+10,y0+8);g.textAlign='right';g.fillText('TOP',x1-10,y0+8);
+    g.textAlign='left';g.textBaseline='bottom';g.fillText('MSL RDY',x0+10,y1-8);g.textAlign='right';g.fillText((P.ammo.jav?P.ammo.jav.mag+P.ammo.jav.res:0)+' RND',x1-10,y1-8);}
+  else{const ink=lit?'rgba(255,190,90,.96)':'rgba(12,12,12,.95)',dim=lit?'rgba(255,190,90,.6)':'rgba(12,12,12,.75)',halo=lit?'rgba(0,0,0,.9)':'rgba(255,255,255,.75)';
+    g.shadowColor=halo;g.shadowBlur=2.5;g.strokeStyle=ink;g.fillStyle=ink;g.lineWidth=1.8;g.textAlign='center';g.textBaseline='middle';g.font=`700 ${Math.max(9,Math.min(12,H*.06))}px system-ui`;
+    const cw=Math.max(12,mil*12),ch=Math.max(9,mil*9);g.lineWidth=2.4;g.beginPath();g.moveTo(cx-cw,cy+ch);g.lineTo(cx,cy);g.lineTo(cx+cw,cy+ch);g.stroke();g.lineWidth=1.5;g.beginPath();g.moveTo(cx,cy+ch+5);g.lineTo(cx,y1);g.stroke();
+    const step=Math.max(5,mil*10),mx=W*.46;for(let k=1;k<=10;k++)for(const s of[-1,1]){const x=cx+s*k*step;if(Math.abs(x-cx)>mx)continue;const L=k%2===0?7:4;g.beginPath();g.moveTo(x,cy-L*.3);g.lineTo(x,cy+L);g.stroke();if(k%4===0)g.fillText(String(k*10),x,cy+L+8);}
+    g.beginPath();g.moveTo(cx-Math.min(mx,10*step),cy);g.lineTo(cx-cw-4,cy);g.moveTo(cx+cw+4,cy);g.lineTo(cx+Math.min(mx,10*step),cy);g.stroke();
+    {const a0=x0+W*.06,a1=cx-W*.08,by=cy+H*.34,ranges=[200,300,400,600,800,1000];g.strokeStyle=dim;g.fillStyle=dim;g.beginPath();g.moveTo(a0,by);g.lineTo(a1,by);g.stroke();g.beginPath();
+      ranges.forEach((r,i)=>{const x=a0+(a1-a0)*i/(ranges.length-1),hp=Math.min(H*.28,2.7/r*f);i?g.lineTo(x,by-hp):g.moveTo(x,by-hp);});g.stroke();ranges.forEach((r,i)=>g.fillText(String(r/100),a0+(a1-a0)*i/(ranges.length-1),by+8));}}
+  g.shadowBlur=0;g.restore();};
 
 requestAnimationFrame(frame);
 })();
