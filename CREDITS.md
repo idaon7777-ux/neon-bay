@@ -85,3 +85,5 @@
 - v192 총소리: [The Free Firearm Sound Library](https://github.com/buddingmonkey/FreeFirearmsSFXLibrary) — Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney — CC0. 장전·펌프 소리는 같은 라이브러리와 OpenGameArt CC0 녹음을 편집한 [Shreveport-Zombie](https://github.com/YandereWizard/Shreveport-Zombie), [smokeem](https://github.com/mrellcrane/smokeem)의 파일
 - v192 엔진(회전수별)·시동·타이어·충돌·문·발소리: [ow-game1](https://github.com/sebastienguillon/ow-game1) 프로젝트가 편집한 CC0/퍼블릭 도메인 녹음 (Freesound CC0, USC·Sunset Editorial Red Library / SSE Library — Internet Archive, Fantozzi's Footsteps — OpenGameArt). 자세한 원본 목록은 해당 저장소 docs/CREDITS.md
 - v197 건물 안 상호작용 소리·가게 음악: Ben Burnes(bb / 2HTC) 샘플 팩 — CC0 1.0, [free-sfx-library](https://github.com/Robj1925/free-sfx-library) 모음에서 받음 (Fans and Drones, Smol Mechanisms, Toolbox Rummaging, Pill Bottles, Keyboard Sounds, Books Paper Writing, Small Can, Chairmat, Paper Cutter, BB_2HTC Samples Vol 4 및 Addendum). 컵·접시·의자·분수·웅성거림·종은 ow-game1 프로젝트의 CC0/퍼블릭 도메인 녹음(웅성거림은 LibriVox)
+- v199 배경음(파도·바람·비·새·귀뚜라미): ESC-50의 CC0 녹음 조각을 여러 개 겹쳐 재생. 참새·비둘기·검은새 소리는 ow-game1 프로젝트의 CC0/퍼블릭 도메인 녹음
+- v199 행인 16명 목소리: Kokoro-82M 음성 합성 (Apache-2.0) — 실제 인물의 목소리가 아닌 합성 음성
