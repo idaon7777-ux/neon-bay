@@ -16595,14 +16595,14 @@ function bkPose(h,c,w){const B=c.bk,fp_=c===P.car&&view==='fp'&&w>=1,b=fp_?(B.bf
    · 저속: 거의 안 눕고 핸들을 돌려서 돎.  · 속도가 붙으면: 핸들은 1~2도만, 몸과 차체가 누워서 돎 (눕는 각도 = atan(횡가속도/중력))
    · 눕기 직전 0.1~0.2초 동안 핸들이 반대쪽으로 살짝 꺾임(카운터스티어)  · 도로 주행의 65~73%는 20도 미만, 측정 코너 최대 33도, 눕는 속도 최대 41도/초, 눕기 시작 45도/초²
    · 고개는 코너 시작 때 이미 10도, 진입 중 최대 27도 먼저 돌아감 */
-function bkKv(v){const x=clamp((Math.abs(v)-3.5)/8.5,0,1);return .22+.78*x*x*(3-2*x);}
+function bkKv(v){const x=clamp((Math.abs(v)-5)/13,0,1);return .22+.78*x*x*(3-2*x);}
 function bkLean(B,T,A,Rm,dt){let n=Math.max(1,Math.ceil(dt/.017)),h=dt/n;while(n--){const e=T-B.lean,vd=Math.sign(e)*Math.min(Rm,Math.sqrt(1.5*A*Math.abs(e)),7.5*Math.abs(e)),d=clamp(vd-(B.lv||0),-A*h,A*h);B.lv=(B.lv||0)+d;B.lean+=B.lv*h;}}
 function bkSteer(c,steer,yaw,wb,hb,dt){const B=c.bk,v=c.v,av=Math.abs(v),sp=c.kind==='m_super'?1.12:c.kind==='m_cruiser'||c.kind==='m_scooter'?.8:1,k=bkKv(v),f=clamp((av-5)/6,0,1);
  /* 살짝 누르면 완만하게(20도 안쪽), 계속 꺾고 있으면 점점 깊게 */const st=Math.abs(steer),same=Math.sign(steer)===B.sgn;B.sgn=Math.sign(steer);B.hold=st>.35&&same?Math.min(2.2,(B.hold||0)+dt):Math.max(0,(same?B.hold||0:0)-dt*3);
  const lim=(4.6+4.4*sm01((B.hold-.08)/.5))*sp*Math.max(.35,st)*(hb?.8:1),yq=clamp(yaw,-lim/Math.max(av,2.2),lim/Math.max(av,2.2));B.yq=(B.yq||0)+(yq-(B.yq||0))*Math.min(1,dt*(f>.5?17:12));
  const T=clamp(Math.atan(v*B.yq/9.8),-.78,.78)*k,slow=Math.abs(T)>.4||c.kind==='m_super';bkLean(B,T,slow?7.5:6.2,(slow?1.75:1.45),dt);
  const yl=9.8*Math.tan(clamp(B.lean/k,-1,1))/Math.max(av,3)*Math.sign(v||1);/* 손맛: 눕기를 기다리지 않고 일부는 핸들로 바로 돎 */c.yawR=B.yq*(1-.72*f)+yl*.72*f;
- /* 핸들 각도: 저속은 눈에 띄게, 고속은 조금 + 눕는 순간 반대로 */const geo=Math.atan(wb*1.05*c.yawR/Math.max(av,1.4)),cs=clamp((B.lv||0)*.04*f*(1-Math.min(1,Math.abs(B.lean)/.5)*.5),-.055,.055);B.bar=clamp(-geo*(1.15-.25*f)-(av<1.5?steer*.42:0)*(1-av/1.5),-.62,.62)+cs;
+ /* 핸들 각도: 저속은 눈에 띄게, 고속은 조금 + 눕는 순간 반대로 */const geo=Math.atan(wb*1.05*c.yawR/Math.max(av,1.4)),cs=clamp((B.lv||0)*.04*f*(1-Math.min(1,Math.abs(B.lean)/.5)*.5),-.055,.055);/* 눈에 보이게: 꺾는 만큼 핸들이 돎 (정지 35도 · 30km/h 24도 · 60km/h 17도 · 100km/h 13도) */const vb=steer*(.16+.46*Math.exp(-av/14))*(v<-.3?1:1),gb=geo*1.15*Math.sign(v||1);B.bar=-clamp(Math.sign(vb)*Math.sign(gb)>=0&&Math.abs(gb)>Math.abs(vb)?gb:vb,-.62,.62);void cs;
  const lk=steer*(.17+.3*Math.min(1,B.hold||0))*(.5+.5*f)+geo*.5*(1-f);B.look_=(B.look_||0)+(clamp(lk,-.6,.6)-(B.look_||0))*Math.min(1,dt*7);}
 /* ---- 매 프레임 ---- */
 const mBkT=new THREE.SpriteMaterial({map:cGlowT,color:lin('#ff1a18'),transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}),mBkH=new THREE.SpriteMaterial({map:cGlowT,color:lin('#fff2d8'),transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -16613,7 +16613,7 @@ function bkTick(dt){const cx=camera.position.x,cz=camera.position.z,ni=typeof NI
     {const fa=d>(isTouch?26:42)+(B.far?-3:3);if(fa!==B.far){B.far=fa;const G=BKG[c.kind],g0=CARGEO[c.kind];c.body.geometry=fa?G.lo.b:g0.body;if(B.tm)B.tm.geometry=fa?G.lo.t:g0.trim;B.fm.geometry=fa?G.lo.f:G.gF;}}
     B.t+=dt;const v=c.v||0,ridden=c===P.car||c.driver==='npc';B.spin+=v*dt;B.fw.rotation.x=B.spin/B.b.R[0];B.rw.rotation.x=B.spin/B.b.R[1];
     if(c!==P.car||!ridden){const yq=yr;B.yrs=(B.yrs||0)+(yq-(B.yrs||0))*Math.min(1,dt*4);const T_=ridden?-clamp(Math.atan(v*B.yrs/9.8),-.6,.6)*bkKv(v):0;bkLean(B,T_,ridden?2.4:3,ridden?.72:1.2,dt);}B.pit=(B.pit||0)+((c===P.car?(c.pitchT||0)*1.1:0)-(B.pit||0))*Math.min(1,dt*4);
-    const sT=c===P.car?(B.bar||0):clamp((B.yrs||0)*1.3/Math.max(1.6,Math.abs(v)),-.5,.5)+(Math.abs(v)>6?clamp((B.lv||0)*.05,-.04,.04):0);B.steer+=(sT-B.steer)*Math.min(1,dt*(c===P.car?22:9));const inn=ridden||P.carAnim&&P.carAnim.c===c?B.steer:.42;B.inn.rotation.y+=(inn-B.inn.rotation.y)*Math.min(1,dt*7);
+    const sT=c===P.car?(B.bar||0):clamp((B.yrs||0)*1.3/Math.max(1.6,Math.abs(v))*(1+Math.min(2.6,Math.abs(v)/6)),-.5,.5);B.steer+=(sT-B.steer)*Math.min(1,dt*(c===P.car?22:9));const inn=ridden||P.carAnim&&P.carAnim.c===c?B.steer:.42;B.inn.rotation.y+=(inn-B.inn.rotation.y)*Math.min(1,dt*(c===P.car?20:9));
     const stop=ridden&&Math.abs(v)<(B.stop?2:.9)?1:0;B.stop=stop;B.foot+=(stop-B.foot)*Math.min(1,dt*(stop?5:4));B.park+=((ridden||P.carAnim&&P.carAnim.c===c&&P.carAnim.w>.55?0:1)-B.park)*Math.min(1,dt*5);if(ridden)B.fall=0;B.fallV=(B.fallV||0)+(B.fall-(B.fallV||0))*Math.min(1,dt*6);
     const thr=c===P.car&&(keys.KeyW||keys.ArrowUp||(joy&&joy.on&&joy.y<-.5));const wt=thr&&v>4&&v<26&&c.kind!=='m_scooter'&&c.kind!=='m_cruiser'&&(keys.ShiftLeft||keys.ShiftRight)?.55:c===P.car&&thr&&v<14&&c.kind==='m_super'?.05:0;B.wh+=(wt-B.wh)*Math.min(1,dt*(wt?2.6:5));
     /* 불빛 */const br=c.brake,far=d<130;if(far&&(ni>.2&&ridden||br)){if(!B.sp){B.sp=[mBkT,mBkH].map((m,i)=>{const s=new THREE.Sprite(m),L=c.spec.len/2;s.position.set(0,i?.94:.88,i?L*.72:-L*.86);c.g.add(s);return s;});}B.sp[0].visible=true;B.sp[0].scale.setScalar(br?.75:.4);B.sp[1].visible=ni>.2&&ridden;B.sp[1].scale.setScalar(.95);}else if(B.sp){B.sp[0].visible=B.sp[1].visible=false;}
@@ -16835,7 +16835,7 @@ const fpbE=new THREE.Vector3(),fpbQ=new THREE.Quaternion(),fpbR=new THREE.Quater
 function fpbOn(){const c=P.car;return c&&c.bk&&view==='fp'&&state==='play'&&!P.carAnim&&!P.ac&&!c.dead?c:null;}
 function fpbCam(dt){const c=fpbOn();if(FPB.bc!==c){/* 안쪽에서 봐도 카울·탱크가 비어 보이지 않게 */if(FPB.bm)for(const[o,m]of FPB.bm)o.material=m;FPB.bm=null;FPB.bc=c;if(c){FPB.bm=[];for(const o of[c.body,c.bk.fm,c.bk.tm])if(o&&o.material&&!Array.isArray(o.material)){FPB.bm.push([o,o.material]);const q=(FPB.mm||(FPB.mm=new Map())).get(o.material)||o.material.clone();q.side=THREE.DoubleSide;q.shadowSide=THREE.FrontSide;FPB.mm.set(o.material,q);o.material=q;}}}if(!c){if(FPB.m&&FPB.m.parent){FPB.m.parent.remove(FPB.m);}return;}
  const B=c.bk,E=FPE[c.kind]||FPE.m_naked,g=BKG[c.kind].grip,k=clamp(Math.abs(c.v)/40,0,1);const m=fpbMesh();if(m.parent!==c.g){c.g.add(m);}
- B.inn.updateMatrix();B.st.updateMatrix();fpbE.copy(g);fpbE.x=0;fpbE.applyMatrix4(B.inn.matrix).applyMatrix4(B.st.matrix);const gy=fpbE.y,gz=fpbE.z,D=FPD[c.kind]||[.05,.1];m.position.set(0,fpbE.y+D[0],fpbE.z+D[1]);m.rotation.x=-.72;m.rotation.y=Math.PI;
+ B.inn.updateMatrix();B.st.updateMatrix();fpbE.copy(g);fpbE.x=0;fpbE.applyMatrix4(B.inn.matrix).applyMatrix4(B.st.matrix);const gy=fpbE.y,gz=fpbE.z,D=FPD[c.kind]||[.05,.1];m.position.set(0,fpbE.y+D[0],fpbE.z+D[1]);m.rotation.x=-.72;m.rotation.y=Math.PI+B.inn.rotation.y;
  FPB.t-=dt;if(FPB.t<=0){FPB.t=.1;fpbDraw(c);}
  /* 눈: 차체에 붙여서 같이 기울되, 고개는 수평을 어느 정도 유지. 노면 떨림은 아주 약하게 */const vib=Math.min(1,Math.abs(c.v)/30)*.0022,T=time*47;FPB.dy=(FPB.dy||0)+((c.pitchT||0)*.35-(FPB.dy||0))*Math.min(1,dt*5);
  fpbE.set(Math.sin(T*.7)*vib,gy+E[0]-.04*k+Math.sin(T)*vib,gz-E[1]+.04*k+FPB.dy);c.g.updateMatrixWorld(true);fpbE.applyMatrix4(c.g.matrixWorld);camera.position.copy(fpbE);
